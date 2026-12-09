@@ -187,3 +187,6 @@ input:focus, select:focus, textarea:focus { border-color: var(--ink); }
 
 /* 緑のカード上の本文は明るい色に（背景とのコントラストを確保） */
 .reflection-invite p, .reflection-invite .small-muted { color: #e3f1ea; }
+
+/* 隠しコマンド（見出しの連続タップ）でダブルタップ拡大や文字選択が起きないようにする */
+.secret-tap { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
