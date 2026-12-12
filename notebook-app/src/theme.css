@@ -190,3 +190,76 @@ input:focus, select:focus, textarea:focus { border-color: var(--ink); }
 
 /* 隠しコマンド（見出しの連続タップ）でダブルタップ拡大や文字選択が起きないようにする */
 .secret-tap { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+/* ---------- 隠しコマンド成功の演出（Unlock.tsx） ---------- */
+.unlock-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(21, 36, 29, 0.62);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  animation: unlock-fade 0.25s ease-out;
+  overflow: hidden;
+}
+.unlock-card {
+  position: relative;
+  z-index: 1;
+  width: min(420px, 100%);
+  padding: 30px 26px 24px;
+  border: 2px solid var(--ink);
+  border-radius: 22px;
+  background: var(--grid-paper), var(--cream);
+  box-shadow: 8px 8px 0 var(--ink);
+  text-align: center;
+  animation: unlock-pop 0.55s cubic-bezier(0.2, 1.6, 0.4, 1) 0.1s both;
+}
+.unlock-lock {
+  width: 86px;
+  height: 86px;
+  margin: -70px auto 6px;
+  padding: 10px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--marker);
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.unlock-lock rect { fill: #fff; }
+.unlock-lock circle { fill: var(--ink); stroke: none; }
+.unlock-shackle { transform-origin: 44px 30px; animation: unlock-open 0.5s ease-in-out 0.6s both; }
+.unlock-kicker { font-family: var(--hand); font-weight: 600; color: var(--green-deep); font-size: 15px; }
+.unlock-card h2 { margin: 6px 0 10px; font-size: clamp(24px, 6vw, 30px); line-height: 1.35; }
+.unlock-card h2 span { background: linear-gradient(transparent 58%, var(--marker) 58%, var(--marker) 92%, transparent 92%); }
+.unlock-text { font-size: 16px; }
+.unlock-note { margin-top: 6px; font-size: 13px; color: var(--muted); }
+.unlock-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 20px; }
+.unlock-actions .button { min-height: 48px; }
+.unlock-confetti { position: absolute; inset: 0; pointer-events: none; }
+.unlock-confetti i {
+  position: absolute;
+  top: -20px;
+  height: 14px;
+  border-radius: 2px;
+  border: 1px solid rgba(21, 36, 29, 0.35);
+  animation: unlock-fall linear both;
+}
+@keyframes unlock-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes unlock-pop { from { transform: scale(0.6) translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes unlock-open { 0% { transform: none; } 60% { transform: translateY(-7px); } 100% { transform: translateY(-7px) rotate(28deg); } }
+@keyframes unlock-fall {
+  0% { transform: translateY(0) rotate(0); opacity: 1; }
+  100% { transform: translateY(110vh) rotate(540deg); opacity: 0.9; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .unlock-overlay, .unlock-card, .unlock-confetti i { animation: none !important; }
+  .unlock-shackle { animation: none; transform: translateY(-7px) rotate(28deg); }
+  .unlock-confetti { display: none; }
+}
