@@ -46,3 +46,10 @@ Added building selector and exterior/1F/2F/3F controls inside the 3D stage. Sele
 Independent AI review verified all 12 floors / 93 indoor locations against source rectangles and PDF labels; rotated bounds, zoom limits, tap/Enter, exterior return and weekly-table regression checks passed. It identified lost keyboard focus on exterior-to-floor switching and inconsistent outdoor navigation; both were fixed and re-reviewed, with no remaining required fixes in the review scope.
 
 Browser QA confirmed 3号館 1F/2F, room-detail tap and return, 仮設校舎 1F/2F, 1号館 3F, and 390px floor controls without page overflow. Small labels below 10px are hidden until zoomed rather than shown illegibly. Weekly table remains unchanged.
+
+## 2026-12-12: 2D校内マップへ置き換え
+
+- 学校の校舎配置図（R8年12月・Ⅲ期改修工事期間中〜3/31）に合わせて教室データを全面更新。仮設校舎・旧2号館の配置は削除。
+- 3D表示（campus-3d.js）を廃止し、配置図の座標をそのまま使う2Dフロアマップ（campus-map.js）に変更。各階は図と同じく並べて表示。
+- 「プレハブ校舎から移動」と色分けされた部屋は黄色の印、Ⅲ期改修工事中の範囲は斜線で表示。
+- 配置図PDFそのものはリポジトリに置いていない（公開の可否は学校に確認する）。
