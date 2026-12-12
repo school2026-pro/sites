@@ -179,7 +179,7 @@ function home() {
       <nav class="index-grid" aria-label="目的から探す">
         <a href="#teachers" class="index-card"><span class="index-no">01</span>${icon('book')}<strong>先生を知る</strong><small>図鑑・5つのランキング</small></a>
         <a href="#clubs" class="index-card"><span class="index-no">02</span>${icon('ball')}<strong>居場所を見つける</strong><small>部活動・委員会・診断</small></a>
-        <a href="#day" class="index-card"><span class="index-no">03</span>${icon('clock')}<strong>学校の一日を見る</strong><small>日課表・3D校内マップ</small></a>
+        <a href="#day" class="index-card"><span class="index-no">03</span>${icon('clock')}<strong>学校の一日を見る</strong><small>日課表・校内マップ</small></a>
         <a href="notebook/" class="index-card"><span class="index-no">04</span>${icon('notebook')}<strong>毎日を整える</strong><small>時間割・持ち物・マイ手帳</small></a>
       </nav>
     </section>
