@@ -36,12 +36,12 @@
 | --- | --- |
 | `index.html` | ヘッダー、メニュー、スマホ下部タブ、フッター、詳細・検索ダイアログ、読み込み |
 | `assets/site.css` | 学校案内のデザイン（1ファイルに統一）。色・字体は先頭の `:root` で変更 |
-| `assets/school-day.css` | 日課表・3D校内マップの見た目 |
+| `assets/school-day.css` | 日課表・校内マップの見た目 |
 | `assets/app.js` | 画面描画、今日の日課、一覧・絞り込み、詳細（前後移動）、ランキング、診断UI |
 | `assets/search.js` | サイト内検索（ページ・部活・委員会・先生・日課・教室。ひらがなでも検索可） |
 | `assets/features.js` | 気になるリスト・おまかせ表示 |
 | `assets/quiz.js` | 診断の質問・分類・候補抽出 |
-| `assets/school-day.js` / `school-day-data.js` / `campus-3d.js` | 日課表・校内マップと、その公式資料に基づくデータ |
+| `assets/school-day.js` / `school-day-data.js` / `campus-map.js` | 日課表・校内マップと、その公式資料に基づくデータ |
 | `assets/data.js` | 公開確認済みの掲載データ |
 | `assets/campus-refined.svg` | オリジナルの学校生活イメージ（実際の校舎図ではない） |
 | `assets/mark.svg` | ロゴ（ノートと蛍光ペン）。マイ手帳でも使用 |

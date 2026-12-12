@@ -58,7 +58,7 @@ window.SiteSearch = (() => {
       ['委員会ガイド', '#committees', '10の委員会', '委員会 生徒会'],
       ['委員会診断', '#committees/quiz', '5つの質問で委員会を探す', '診断 おすすめ 質問'],
       ['学校の一日（日課表）', '#day', '月〜金の日課を見比べる', '日課 時間割 時間 チャイム 下校 何時'],
-      ['3D校内マップ', '#day/map', '校舎・教室の場所', '地図 マップ 場所 校舎 何階'],
+      ['校内マップ', '#day/map', '校舎・教室の場所（R8年12月の配置）', '地図 マップ 場所 校舎 何階 移動 新しい 教室 2号館'],
       ['学校生活の本音', '#voices', '先輩たちの声', '声 感想 口コミ 新入生'],
       ['気になるリスト', '#saved', 'メモした部活・委員会を見比べる', 'メモ 比較 保存'],
       ['このサイトについて', '#about', '企画と集計の方針', 'アンケート 集計 方針'],
@@ -86,7 +86,7 @@ window.SiteSearch = (() => {
           const k = r.name + r.building;
           if (rooms.has(k)) return;
           rooms.add(k);
-          add('教室・場所', r.name, `#day/map/${encodeURIComponent(r.id)}`, `${r.building} ${r.floor}階`);
+          add('教室・場所', r.name, `#day/map/${encodeURIComponent(r.id)}`, r.floor ? `${r.building} ${r.floor}階` : '屋外');
         });
     }
     return rows;
@@ -126,7 +126,7 @@ window.SiteSearch = (() => {
     return esc(chars.slice(0, start).join('')) + '<mark>' + esc(chars.slice(start, end).join('')) + '</mark>' + esc(chars.slice(end).join(''));
   }
 
-  const SUGGEST = ['部活診断', '昼の時間', '図書', '生徒会', '3D校内マップ'];
+  const SUGGEST = ['部活診断', '昼の時間', '図書', '生徒会', '校内マップ'];
 
   function draw() {
     const q = input.value.trim();
