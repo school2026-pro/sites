@@ -14,15 +14,20 @@
     "test:model": "node scripts/test-school-model.mjs"
   },
   "dependencies": {
+    "@astryxdesign/core": "0.7.24",
+    "@astryxdesign/theme-neutral": "0.7.24",
+    "@heroicons/react": "^2.2.0",
+    "@stylexjs/stylex": "^0.19.2",
     "firebase": "13.4.0",
     "react": "19.2.6",
     "react-dom": "19.2.6"
   },
   "devDependencies": {
+    "@astryxdesign/cli": "0.7.24",
+    "@firebase/rules-unit-testing": "6.0.0",
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
     "typescript": "5.9.3",
-    "vite": "8.0.13",
-    "@firebase/rules-unit-testing": "6.0.0"
+    "vite": "8.0.13"
   }
 }
