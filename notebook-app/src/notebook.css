@@ -144,7 +144,7 @@
     }
     .tabbar-link {
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 60px;
-      background: none; border: 0; font: inherit; font-size: 11px; font-weight: 600; color: var(--color-text-secondary); cursor: pointer;
+      background: none; border: 0; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--color-text-secondary); cursor: pointer;
     }
     .tabbar-link[aria-current="page"] { color: var(--color-text-accent); }
     .tabbar-link:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -4px; }
@@ -190,5 +190,25 @@
     .unlock-overlay, .unlock-card, .unlock-confetti i { animation: none !important; }
     .unlock-shackle { animation: none; transform: translateY(-7px) rotate(28deg); }
     .unlock-confetti { display: none; }
+  }
+}
+
+/* 遊び心：手帳の落書きとメモの位置 */
+@layer app {
+  .home-hero .d-f { width: 84px; color: var(--color-icon-blue); right: 4%; top: -18px; opacity: .55; }
+  .home-hero .d-h { width: 30px; color: var(--color-icon-pink); right: 22%; top: 96px; animation: twinkle 3.6s ease-in-out infinite; }
+  .home-hero .d-j { width: 32px; color: var(--color-icon-orange); right: 8%; top: 120px; }
+  .home-hero .n-demo { left: 272px; bottom: -20px; }
+  .taped .d-pencil { width: 80px; right: -18px; bottom: -26px; z-index: 5; rotate: -24deg; color: var(--color-icon-green); }
+  .page-hero .d-x1 { width: 36px; right: 22%; bottom: 14px; opacity: .6; }
+  .page-hero .d-x2 { width: 50px; right: 12%; top: 42%; opacity: .55; animation: float 6s ease-in-out infinite; }
+  .page-hero .d-x3 { width: 28px; right: 46%; top: 16px; opacity: .45; }
+  .page-hero:hover .d-x1, .page-hero:hover .d-x3 { animation: wiggle .7s ease-in-out; }
+  .page { overflow-x: clip; }
+  @media (max-width: 767px) {
+    .home-hero .d-h, .home-hero .d-j, .page-hero .d-x1, .page-hero .d-x3 { display: none; }
+    .home-hero .d-f { right: 30%; width: 60px; }
+    .page-hero .d-x2 { right: 6%; top: auto; bottom: 30%; width: 38px; }
+    .taped .d-pencil { display: none; }
   }
 }
