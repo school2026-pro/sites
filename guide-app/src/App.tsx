@@ -7,10 +7,10 @@ import {Button} from '@astryxdesign/core/Button';
 import {Kbd} from '@astryxdesign/core/Kbd';
 import {HStack, VStack} from '@astryxdesign/core/Stack';
 import {
-  AcademicCapIcon, MagnifyingGlassIcon, HomeIcon, BookOpenIcon, TrophyIcon, ClockIcon, BookmarkSquareIcon,
+  AcademicCapIcon, MagnifyingGlassIcon, HomeIcon, BookOpenIcon, TrophyIcon, BuildingLibraryIcon, BookmarkSquareIcon,
 } from '@heroicons/react/24/outline';
 import {
-  HomeIcon as HomeSolid, BookOpenIcon as BookSolid, TrophyIcon as TrophySolid, ClockIcon as ClockSolid,
+  HomeIcon as HomeSolid, BookOpenIcon as BookSolid, TrophyIcon as TrophySolid, BuildingLibraryIcon as BuildingLibrarySolid,
   BookmarkSquareIcon as NotebookSolid,
 } from '@heroicons/react/24/solid';
 import {useRoute, type Page} from './lib/route';
@@ -25,15 +25,14 @@ const QuizPage = lazy(() => import('./pages/Quiz').then((m) => ({default: m.Quiz
 const Voices = lazy(() => import('./pages/Voices').then((m) => ({default: m.Voices})));
 const About = lazy(() => import('./pages/About').then((m) => ({default: m.About})));
 const Saved = lazy(() => import('./pages/Saved').then((m) => ({default: m.Saved})));
-const Day = lazy(() => import('./pages/Day').then((m) => ({default: m.Day})));
-const CampusMapPage = lazy(() => import('./pages/CampusMapPage').then((m) => ({default: m.CampusMapPage})));
+const SchoolGuide = lazy(() => import('./pages/SchoolGuide').then((m) => ({default: m.SchoolGuide})));
 const PlannerIntro = lazy(() => import('./pages/PlannerIntro').then((m) => ({default: m.PlannerIntro})));
 
 const NAV: [Page, string, string][] = [
   ['teachers', '先生図鑑', '#teachers'],
   ['clubs', '部活動', '#clubs'],
   ['committees', '委員会', '#committees'],
-  ['day', '学校の一日', '#day'],
+  ['day', 'まなびやナビ', '#day'],
   ['voices', '本音', '#voices'],
 ];
 
@@ -61,17 +60,19 @@ export function App() {
   }, []);
 
   // ページが変わったら先頭へ戻り、タブのタイトルを変える
-  const key = `${route.page}/${route.mode ?? ''}/${route.page === 'day' && route.mode === 'map' ? '' : route.arg ?? ''}`;
+  // まなびやナビの中（タブ・曜日・教室）を切り替えたときは、先頭に戻さない
+  const key = route.page === 'day' ? 'day' : `${route.page}/${route.mode ?? ''}/${route.arg ?? ''}`;
+  useEffect(() => { window.scrollTo({top: 0, behavior: 'auto'}); }, [key]);
+  const titleKey = `${route.page}/${route.page === 'day' ? (route.mode === 'map' ? 'map' : '') : route.mode ?? ''}`;
   useEffect(() => {
-    window.scrollTo({top: 0, behavior: 'auto'});
     const {page, mode} = route;
     const title = page === 'clubs' ? (mode === 'quiz' ? '部活診断' : '部活動ガイド')
       : page === 'committees' ? (mode === 'quiz' ? '委員会診断' : '委員会ガイド')
-      : page === 'day' ? (mode === 'map' ? '校内マップ' : '学校の一日')
+      : page === 'day' ? (mode === 'map' ? '校内マップ | まなびやナビ' : '時間割 | まなびやナビ')
       : TITLES[page];
     document.title = title ? `${title} | スクールライフ完全攻略` : 'スクールライフ完全攻略';
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [titleKey]);
 
   const current = route.page;
   const tabCurrent: Record<string, boolean> = {
@@ -126,7 +127,7 @@ export function App() {
           {current === 'voices' && <Voices />}
           {current === 'about' && <About />}
           {current === 'saved' && <Saved />}
-          {current === 'day' && (route.mode === 'map' ? <CampusMapPage roomId={route.arg} /> : <Day day={route.mode} />)}
+          {current === 'day' && <SchoolGuide mode={route.mode} arg={route.arg} />}
           {current === 'planner' && <PlannerIntro />}
           </Suspense>
         </VStack>
@@ -138,7 +139,7 @@ export function App() {
         <TabLink href="#home" label="ホーム" icon={HomeIcon} on={HomeSolid} isCurrent={tabCurrent.home} />
         <TabLink href="#teachers" label="先生" icon={BookOpenIcon} on={BookSolid} isCurrent={tabCurrent.teachers} />
         <TabLink href="#clubs" label="部活・委員会" icon={TrophyIcon} on={TrophySolid} isCurrent={tabCurrent.activities} />
-        <TabLink href="#day" label="一日" icon={ClockIcon} on={ClockSolid} isCurrent={tabCurrent.day} />
+        <TabLink href="#day" label="まなびや" icon={BuildingLibraryIcon} on={BuildingLibrarySolid} isCurrent={tabCurrent.day} />
         <TabLink href="notebook/" label="手帳" icon={BookmarkSquareIcon} on={NotebookSolid} isCurrent={false} />
       </nav>
 
