@@ -4,7 +4,10 @@ import {Text} from '@astryxdesign/core/Text';
 import {Link} from '@astryxdesign/core/Link';
 import {Divider} from '@astryxdesign/core/Divider';
 import {Section} from '@astryxdesign/core/Section';
-import {Wave, Sparkle} from './Doodles';
+import type {CSSProperties} from 'react';
+import {Wave, Sparkle, Pencil, Star, Heart, Book, PaperPlane, Smiley, Note} from './Doodles';
+
+const PARADE = [[Pencil, 'orange'], [Book, 'blue'], [Star, 'yellow'], [Heart, 'pink'], [PaperPlane, 'teal'], [Smiley, 'green']] as const;
 
 const GROUPS: [string, [string, string][]][] = [
   ['知る', [['先生図鑑・ランキング', '#teachers'], ['学校生活の本音', '#voices'], ['学校の一日', '#day'], ['校内マップ', '#day/map']]],
@@ -32,6 +35,14 @@ export function SiteFooter() {
             </VStack>
           ))}
         </Grid>
+        <HStack gap={4} vAlign="end" wrap="wrap" className="footer-play">
+          <span className="parade" data-reveal="" aria-hidden="true">
+            {PARADE.map(([D, tone], i) => (
+              <span key={i} className={`tone-${tone}`} style={{'--i': i} as CSSProperties}><D /></span>
+            ))}
+          </span>
+          <Note className="keep n-bye" tone="purple" arrow="none" tilt={-3}>さいごまで見てくれて、ありがとう！</Note>
+        </HStack>
         <Divider />
         <HStack gap={2} wrap="wrap" hAlign="between">
           <Text type="supporting" color="secondary">岡山大学附属中学校の生徒による探究企画です。学校公式サイトではありません。</Text>
