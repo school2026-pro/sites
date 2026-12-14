@@ -121,6 +121,12 @@ export const CampusMap = (() => {
       x -= pad;
       y -= pad;
       const aspect = W / H;
+      // 縦長の画面（スマホ）では、横長の図を少しだけ拡大して高さを使う（はみ出た左右はドラッグで見る）
+      if (aspect < 0.9 && w / h > aspect) {
+        const w2 = w / Math.min(1.4, w / h / aspect);
+        x += (w - w2) / 2;
+        w = w2;
+      }
       if (w / h > aspect) {
         const nh = w / aspect;
         y -= (nh - h) / 2;

@@ -26,8 +26,8 @@ type HeroIcon = ComponentType<SVGProps<SVGSVGElement>>;
 const SHORTCUTS: [HeroIcon, string, string, string, string][] = [
   [BookOpenIcon, '先生を知る', '図鑑・5つのランキング', '#teachers', 'purple'],
   [TrophyIcon, '居場所を見つける', '部活動・委員会・診断', '#clubs', 'green'],
-  [ClockIcon, '学校の一日', '曜日ごとの日課表', '#day', 'teal'],
-  [MapIcon, '校内マップ', '新しい教室の場所', '#day/map', 'orange'],
+  [ClockIcon, '時間割', 'まなびやナビ・曜日ごとの日課', '#day', 'teal'],
+  [MapIcon, '校内マップ', 'まなびやナビ・新しい教室の場所', '#day/map', 'orange'],
 ];
 const AXIS_LOOK: Record<string, [HeroIcon, string]> = {
   kindness: [HeartIcon, 'pink'], strictness: [ScaleIcon, 'blue'], humor: [FaceSmileIcon, 'yellow'],

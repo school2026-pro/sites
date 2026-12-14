@@ -16,13 +16,12 @@ import {Item} from '@astryxdesign/core/Item';
 import {EmptyState} from '@astryxdesign/core/EmptyState';
 import {Icon} from '@astryxdesign/core/Icon';
 import {
-  MagnifyingGlassIcon, PlusIcon, MinusIcon, ArrowsPointingOutIcon, ArrowsPointingInIcon, ClockIcon, MapPinIcon,
+  MagnifyingGlassIcon, PlusIcon, MinusIcon, ArrowsPointingOutIcon, ArrowsPointingInIcon, MapPinIcon,
 } from '@heroicons/react/24/outline';
 import {CAMPUS_GUIDE} from '../data/campus.js';
 import {CampusMap, type CampusMapApi} from '../map/campus-map.js';
 import {go} from '../lib/route';
 import {norm} from '../lib/text';
-import {PageHeader} from '../components/PageHeader';
 
 const D = CAMPUS_GUIDE;
 const BUILDINGS = ['すべて', '3号館', '2号館', '1号館', '体育館', '屋外'];
@@ -39,7 +38,8 @@ const LEGEND: [string, string][] = [
 ];
 const floorsOf = (b: string) => [...new Set(D.rooms.filter((r) => r.building === b).map((r) => r.floor))].sort();
 
-export function CampusMapPage({roomId}: {roomId?: string}) {
+/** まなびやナビの「校内マップ」タブ */
+export function CampusMapPanel({roomId}: {roomId?: string}) {
   const hostRef = useRef<HTMLElement | null>(null);
   const mapRef = useRef<CampusMapApi | null>(null);
   const [building, setBuilding] = useState('すべて');
@@ -101,17 +101,13 @@ export function CampusMapPage({roomId}: {roomId?: string}) {
   };
 
   return (
-    <VStack gap={6} className="frame frame-top">
-      <PageHeader
-        tone="cyan"
-        sticker="🗺️ 新しい配置"
-        eyebrow="R8年12月の配置"
-        title="校内マップ"
-        lead="建物と階をえらんで、教室をタップ。プレハブ校舎から移った教室もひと目でわかります。"
-        actions={<Button label="学校の一日" href="#day" icon={<ClockIcon width={16} height={16} />} />}
-      />
+    <VStack gap={6}>
+      <HStack gap={2} vAlign="center" wrap="wrap">
+        <Badge variant="cyan" label="R8年12月の配置" />
+        <Text type="body" color="secondary">建物と階をえらんで、教室をタップ。プレハブ校舎から移った教室もひと目でわかります。</Text>
+      </HStack>
 
-      <Card padding={0} elevation="low">
+      <Card padding={0} elevation="low" className="cmap-wide">
         <VStack gap={0} className={expanded ? 'cmap cmap-expanded' : 'cmap'}>
           <HStack gap={2} vAlign="center" wrap="wrap" padding={3}>
             <StackItem size="fill">
