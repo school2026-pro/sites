@@ -3,22 +3,18 @@ import {VStack, HStack, StackItem} from '@astryxdesign/core/Stack';
 import {Heading} from '@astryxdesign/core/Heading';
 import {Text} from '@astryxdesign/core/Text';
 import {Card} from '@astryxdesign/core/Card';
-import {Button} from '@astryxdesign/core/Button';
 import {Badge} from '@astryxdesign/core/Badge';
 import {List} from '@astryxdesign/core/List';
 import {Item} from '@astryxdesign/core/Item';
 import {Table} from '@astryxdesign/core/Table';
 import {Dialog, DialogHeader} from '@astryxdesign/core/Dialog';
 import {SegmentedControl, SegmentedControlItem} from '@astryxdesign/core/SegmentedControl';
-import {TabList, Tab} from '@astryxdesign/core/TabList';
 import {Link} from '@astryxdesign/core/Link';
 import {Banner} from '@astryxdesign/core/Banner';
-import {MapIcon} from '@heroicons/react/24/outline';
 import {CAMPUS_GUIDE} from '../data/campus.js';
 import type {ScheduleRow} from '../data/campus';
 import {DAY_KEYS, fmtRange, timeline, tokyoNow} from '../lib/today';
 import {go} from '../lib/route';
-import {PageHeader} from '../components/PageHeader';
 
 const D = CAMPUS_GUIDE;
 const DAY_IDS = D.days.map((d) => d[0]);
@@ -26,7 +22,8 @@ const PERIODS = ['予鈴', '朝の会', '1校時', '2校時', '3校時', '4校�
 
 type Detail = {title: string; rows: [string, ScheduleRow][]};
 
-export function Day({day}: {day?: string}) {
+/** まなびやナビの「時間割」タブ：曜日ごとの日課と、一週間の見比べ */
+export function Timetable({day}: {day?: string}) {
   const now = tokyoNow();
   const todayKey = DAY_KEYS[now.weekday];
   const selected = day && DAY_IDS.includes(day) ? day : todayKey ?? 'mon';
@@ -57,19 +54,14 @@ export function Day({day}: {day?: string}) {
   }));
 
   return (
-    <VStack gap={6} className="frame frame-top">
-      <PageHeader
-        tone="teal"
-        sticker="⏰ 月〜金"
-        eyebrow="学校の資料から知る"
-        title="学校の一日"
-        lead="曜日をえらんで、一日の流れを確認。予定をタップすると説明が開きます。"
-        actions={<Button label="校内マップ" href="#day/map" icon={<MapIcon width={16} height={16} />} />}
-      />
-      <TabList value={view} onChange={(v) => setView(v as 'day' | 'week')} hasDivider>
-        <Tab value="day" label="曜日ごと" />
-        <Tab value="week" label="一週間を見比べる" />
-      </TabList>
+    <VStack gap={6}>
+      <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap">
+        <Text type="body" color="secondary">曜日をえらんで、一日の流れを確認。予定をタップすると説明が開きます。</Text>
+        <SegmentedControl label="表示のしかた" value={view} onChange={(v) => setView(v as 'day' | 'week')}>
+          <SegmentedControlItem value="day" label="曜日ごと" />
+          <SegmentedControlItem value="week" label="一週間を見比べる" />
+        </SegmentedControl>
+      </HStack>
 
       {view === 'day' ? (
         <VStack gap={4}>
@@ -147,7 +139,7 @@ export function Day({day}: {day?: string}) {
       <Dialog isOpen={!!detail} onOpenChange={(o) => !o && setDetail(null)} width={480}>
         {detail && (
           <VStack gap={4}>
-            <DialogHeader title={detail.title} subtitle="学校の一日" onOpenChange={() => setDetail(null)} />
+            <DialogHeader title={detail.title} subtitle="時間割（日課）" onOpenChange={() => setDetail(null)} />
             {detail.rows.map(([label, r]) => (
               <VStack key={label} gap={1}>
                 <HStack gap={2} vAlign="center">
