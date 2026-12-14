@@ -11,7 +11,7 @@
   .frame { width: 100%; max-width: 1120px; margin-inline: auto; padding-inline: var(--spacing-4); }
   .frame-top { padding-block: var(--spacing-8) var(--spacing-10); }
   .frame-narrow { max-width: 760px; }
-  .page { min-height: 70vh; }
+  .page { min-height: 70vh; overflow-x: clip; }
   .anchor { scroll-margin-top: 88px; }
 
   /* ホームの検索欄（押すと検索パレットが開く） */
@@ -99,6 +99,36 @@
   .home-hero .d-d { width: 90px; color: var(--color-icon-orange); right: 12%; bottom: -6px; opacity: .8; }
   .home-hero .d-e { width: 64px; color: var(--color-icon-purple); right: 26%; top: 150px; opacity: .3; }
 
+  .home-hero .d-f { width: 92px; color: var(--color-icon-blue); right: 20%; top: -26px; opacity: .55; }
+  .home-hero .d-g { width: 50px; color: var(--color-icon-yellow); right: 4%; top: 236px; animation: float 5s 1s ease-in-out infinite; }
+  .home-hero .d-h { width: 32px; color: var(--color-icon-pink); right: 6%; top: -14px; animation: twinkle 3.6s ease-in-out infinite; }
+  .home-hero .d-i { width: 46px; color: var(--color-icon-purple); right: 16%; top: 132px; opacity: .8; }
+  .home-hero .d-j { width: 36px; color: var(--color-icon-orange); right: 30%; top: 60px; animation: twinkle 4s .3s ease-in-out infinite; }
+  .home-hero .d-k { width: 70px; color: var(--color-icon-green); right: 31%; top: 6px; rotate: -14deg; opacity: .7; }
+
+  /* ページ見出しの色帯に足す落書き */
+  .page-hero .d-x1 { width: 36px; right: 22%; bottom: 14px; opacity: .6; }
+  .page-hero:hover .d-x1, .page-hero:hover .d-x3, .home-hero:hover .d-g, .home-hero:hover .d-i { animation: wiggle .7s ease-in-out; }
+  .page-hero .d-x2 { width: 52px; right: 12%; top: 42%; opacity: .55; animation: float 6s ease-in-out infinite; }
+  .page-hero .d-x3 { width: 28px; right: 46%; top: 16px; opacity: .45; }
+
+  /* ホームの各まとまりの落書きと手書きメモ */
+  .sec { position: relative; }
+  .d-sec { width: 56px; opacity: .6; }
+  .d-crown { right: 2%; top: -24px; rotate: 12deg; }
+  .d-bolt { right: 1%; top: -10px; rotate: 10deg; }
+  .d-star2 { right: 8%; top: 40px; width: 30px; }
+  .d-spiral { left: -38px; top: -30px; width: 52px; }
+  .d-book { right: -26px; bottom: -34px; width: 64px; rotate: -10deg; }
+  .home-hero .n-search { left: min(670px, 62%); bottom: 44px; }
+  .plane-host { --flight-top: 380px; }
+  @media (max-width: 767px) { .plane-host { --flight-top: 600px; } }
+  .taped .n-today { right: 28px; top: -40px; }
+  .n-axes { right: 24%; top: 10px; }
+  .n-quiz { right: 18%; top: 4px; }
+  .footer-play .n-bye { position: static; }
+  .playful-js .sec > .d-sec, .playful-js .home-hero > .doodle { will-change: translate; }
+
   /* 色つきのアイコン置き */
   .icon-tile {
     display: inline-grid; place-items: center; flex: none; width: 46px; height: 46px; border-radius: 14px;
@@ -131,6 +161,13 @@
     .home-hero .d-b { left: auto; right: 18%; top: 34px; }
     .page-hero .d-sparkle { right: 18px; top: 14px; }
     .page-hero .d-dots { display: none; }
+    .home-hero .d-f { right: 30%; top: -20px; width: 64px; }
+    .home-hero .d-g, .home-hero .d-h, .home-hero .d-i, .home-hero .d-j, .home-hero .d-k { display: none; }
+    .page-hero .d-x1 { display: none; }
+    .page-hero .d-x2 { right: 6%; top: auto; bottom: 30%; width: 40px; }
+    .page-hero .d-x3 { display: none; }
+    .d-spiral, .d-book { display: none; }
+    .d-sec { width: 40px; }
   }
 
   /* 校内マップ */

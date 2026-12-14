@@ -1,6 +1,4 @@
 import {lazy, Suspense, useEffect, useState} from 'react';
-import {Spinner} from '@astryxdesign/core/Spinner';
-import {Center} from '@astryxdesign/core/Center';
 import {AppShell} from '@astryxdesign/core/AppShell';
 import {TopNav, TopNavHeading, TopNavItem} from '@astryxdesign/core/TopNav';
 import {NavIcon} from '@astryxdesign/core/NavIcon';
@@ -19,6 +17,7 @@ import {useRoute, type Page} from './lib/route';
 import {DetailProvider} from './components/Detail';
 import {SearchPalette} from './components/SearchPalette';
 import {SiteFooter} from './components/SiteFooter';
+import {ScrollPencil, PencilLoader} from './components/Playful';
 import {Home} from './pages/Home';
 const Teachers = lazy(() => import('./pages/Teachers').then((m) => ({default: m.Teachers})));
 const Activities = lazy(() => import('./pages/Activities').then((m) => ({default: m.Activities})));
@@ -84,6 +83,7 @@ export function App() {
 
   return (
     <DetailProvider>
+      <ScrollPencil />
       <AppShell
         height="auto"
         variant="surface"
@@ -118,7 +118,7 @@ export function App() {
           />
         }>
         <VStack gap={0} className="page">
-          <Suspense fallback={<Center height={320}><Spinner label="読み込み中" /></Center>}>
+          <Suspense fallback={<PencilLoader />}>
           {current === 'home' && <Home onSearch={() => setSearchOpen(true)} />}
           {current === 'teachers' && <Teachers mode={route.mode} axis={route.arg} />}
           {(current === 'clubs' || current === 'committees') &&
