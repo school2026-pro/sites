@@ -17,7 +17,8 @@ import {SCHOOL_DATA} from '../data/school-data.js';
 import {AXES, AXIS_KEYS} from '../lib/axes';
 import {TodayCard} from '../components/TodayCard';
 import {IconTile} from '../components/IconTile';
-import {Sparkle, Squiggle, Loop, Dots, Arrow, Marker, Sticker} from '../components/Doodles';
+import {Sparkle, Squiggle, Loop, Dots, Arrow, Marker, Sticker, Note, Cloud, Smiley, Heart, Notes, Star, Spiral, Pencil, Crown, Bolt, Book} from '../components/Doodles';
+import {Rough, PaperPlaneFlight} from '../components/Playful';
 import {HeartIcon, ScaleIcon, FaceSmileIcon, LightBulbIcon, FireIcon} from '@heroicons/react/24/outline';
 
 type HeroIcon = ComponentType<SVGProps<SVGSVGElement>>;
@@ -58,14 +59,21 @@ export function Home({onSearch}: {onSearch: () => void}) {
   const sports = clubs.filter((c) => c.category === '運動部').length;
 
   return (
-    <VStack gap={10} className="frame frame-top">
+    <VStack gap={10} className="frame frame-top plane-host">
+      <PaperPlaneFlight />
       {/* はじめに */}
       <VStack gap={6} className="home-hero">
-        <Sparkle className="d-a" />
-        <Sparkle className="d-b" />
-        <Loop className="d-c" />
+        <Sparkle className="d-a" speed={-0.08} />
+        <Sparkle className="d-b" speed={0.12} />
+        <Loop className="d-c" speed={-0.15} />
         <Arrow className="d-d" />
-        <Dots className="d-e" />
+        <Dots className="d-e" speed={0.2} />
+        <Cloud className="d-f" speed={-0.25} />
+        <Smiley className="d-g" speed={0.1} />
+        <Heart className="d-h" speed={-0.1} />
+        <Notes className="d-i" speed={0.18} />
+        <Star className="d-j" speed={-0.2} />
+        <Pencil className="d-k" speed={0.06} />
         <VStack gap={3} maxWidth={760}>
           <HStack gap={2} vAlign="center" wrap="wrap">
             <Text type="label" color="accent" weight="semibold">岡山大学附属中学校　生徒の探究企画</Text>
@@ -73,7 +81,7 @@ export function Home({onSearch}: {onSearch: () => void}) {
           </HStack>
           <Heading level={1} type="display-1" textWrap="balance">知ると、学校はもっと<Marker>楽しい。</Marker></Heading>
           <Text type="large" color="secondary" textWrap="pretty">
-            先生・部活・委員会・毎日の過ごし方。先輩たちの声から、学校生活の「知りたい」を見つけよう。
+            先生・部活・委員会・毎日の過ごし方。<Rough type="underline" tone="orange" delay={900}>先輩たちの声</Rough>から、学校生活の「知りたい」を見つけよう。
           </Text>
         </VStack>
         <button type="button" className="hero-search" onClick={onSearch}>
@@ -81,11 +89,15 @@ export function Home({onSearch}: {onSearch: () => void}) {
           <Text type="body" color="secondary">部活・委員会・教室・ページを探す</Text>
           <span className="hide-narrow"><Kbd keys="/" /></span>
         </button>
+        <Note className="n-search" tone="orange" arrow="left" tilt={-4}>ここから探せるよ！<br />「/」キーでもOK</Note>
       </VStack>
 
       {/* 今日の日課と目的別の入口 */}
       <Grid columns={{minWidth: 300, max: 2}} gap={4}>
-        <TodayCard />
+        <span className="taped tape-left">
+          <Note className="n-today" tone="teal" arrow="none" tilt={3}>いまが何時間目か、ひと目で</Note>
+          <TodayCard />
+        </span>
         <Grid columns={1} gap={3}>
           {SHORTCUTS.map(([icon, title, sub, href, tone]) => (
             <Shortcut key={href} icon={icon} title={title} sub={sub} href={href} tone={tone} />
@@ -94,11 +106,13 @@ export function Home({onSearch}: {onSearch: () => void}) {
       </Grid>
 
       {/* 先生 */}
-      <VStack gap={4}>
+      <VStack gap={4} className="sec">
+        <Crown className="d-sec d-crown tone-purple" speed={-0.12} />
+        <Note className="n-axes" tone="purple" arrow="down" tilt={-3}>5つのものさしで見てみよう</Note>
         <HStack gap={3} vAlign="end" hAlign="between" wrap="wrap">
           <VStack gap={1}>
             <Text type="label" color="accent" weight="semibold">先生図鑑・ランキング</Text>
-            <Heading level={2}>あの先生の、知らなかった一面。</Heading>
+            <Heading level={2}>あの先生の、知らなかった<Rough type="circle" tone="purple">一面</Rough>。</Heading>
             <Squiggle className="section-squiggle tone-purple tone-text" />
           </VStack>
           <Button label="先生図鑑をひらく" variant="ghost" href="#teachers" endContent={<ArrowRightIcon width={16} height={16} />} />
@@ -125,10 +139,13 @@ export function Home({onSearch}: {onSearch: () => void}) {
       </VStack>
 
       {/* 部活・委員会 */}
-      <VStack gap={4}>
+      <VStack gap={4} className="sec">
+        <Bolt className="d-sec d-bolt tone-green" speed={-0.15} />
+        <Star className="d-sec d-star2 tone-orange" speed={0.1} />
+        <Note className="n-quiz" tone="green" arrow="down" tilt={4}>診断は5問だけ！</Note>
         <VStack gap={1}>
           <Text type="label" color="accent" weight="semibold">部活動・委員会</Text>
-          <Heading level={2}>あなたらしい場所、<Marker>見つけよう。</Marker></Heading>
+          <Heading level={2}>あなたらしい<Rough type="underline" tone="green">場所</Rough>、<Marker>見つけよう。</Marker></Heading>
           <Squiggle className="section-squiggle tone-green tone-text" />
         </VStack>
         <Grid columns={{minWidth: 300, max: 2}} gap={4}>
@@ -168,21 +185,23 @@ export function Home({onSearch}: {onSearch: () => void}) {
       </VStack>
 
       {/* 本音とマイ手帳 */}
-      <Grid columns={{minWidth: 300, max: 2}} gap={4}>
-        <span className="lift">
+      <Grid columns={{minWidth: 300, max: 2}} gap={4} className="sec">
+        <Spiral className="d-sec d-spiral tone-pink" speed={-0.1} />
+        <Book className="d-sec d-book tone-blue" speed={0.12} />
+        <span className="lift taped tape-pink tape-right">
         <ClickableCard label="学校生活の本音" href="#voices" padding={5} height="100%" variant="pink">
           <VStack gap={3}>
             <IconTile icon={ChatBubbleLeftRightIcon} tone="pink" big onColor />
-            <Heading level={3}>この学校、実際どう？</Heading>
+            <Heading level={3}>この学校、<Rough type="circle" tone="pink">実際</Rough>どう？</Heading>
             <Text type="body" color="secondary">よかったことも、大変だったことも。先輩たちの本音と、新入生へのひとこと。</Text>
           </VStack>
         </ClickableCard>
         </span>
-        <span className="lift">
+        <span className="lift taped tape-blue tape-left">
         <ClickableCard label="マイ手帳" href="notebook/" padding={5} height="100%" variant="blue">
           <VStack gap={3}>
             <IconTile icon={BookmarkSquareIcon} tone="blue" big onColor />
-            <Heading level={3}>明日の準備まで、ひとつの手帳に。</Heading>
+            <Heading level={3}>明日の準備まで、<Rough type="box" tone="blue">ひとつ</Rough>の手帳に。</Heading>
             <Text type="body" color="secondary">時間割・持ち物・予定・振り返り。ログインして、自分のペースで。</Text>
           </VStack>
         </ClickableCard>
