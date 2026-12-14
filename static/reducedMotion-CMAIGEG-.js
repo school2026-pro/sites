@@ -1,0 +1,1 @@
+import{Ea as e,ai as t,ci as n,li as r,ri as i}from"./index-COMJ2XWN.js";function a(a,o={}){if(!e(a))return null;if(!(o.touchRelease===!0||i()))return{duration:0,easing:`linear`};a!=null&&r();let s=a==null?n.curve:t(a,n.curve);return{duration:n.durationMs,easing:`cubic-bezier(${s.join(`, `)})`}}export{a as t};
