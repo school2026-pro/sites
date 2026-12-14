@@ -1,7 +1,12 @@
 import { useEffect, useRef } from 'react';
+import { VStack, HStack } from '@astryxdesign/core/Stack';
+import { Heading } from '@astryxdesign/core/Heading';
+import { Text } from '@astryxdesign/core/Text';
+import { Button } from '@astryxdesign/core/Button';
+import { ArrowRightIcon } from '@heroicons/react/24/outline';
 
 // 隠しコマンド成功時の演出：鍵が開き、紙吹雪が舞って「チャットが解放されました」と表示する
-const COLORS = ['#ffd83d', '#0f6b4f', '#d9532f', '#34479e', '#8d6bd1', '#ffffff'];
+const COLORS = ['#0059CB', '#6aa5ff', '#ffc53d', '#ff6b6b', '#3ecf8e', '#ffffff'];
 const PIECES = Array.from({ length: 28 }, (_, i) => ({
   left: (i * 37) % 100,
   delay: ((i * 53) % 60) / 100,
@@ -54,20 +59,18 @@ export default function Unlock({ onOpen, onClose }: Props) {
           <circle cx="32" cy="42" r="4.5" />
           <path d="M32 46v5" />
         </svg>
-        <p className="unlock-kicker">隠しコマンド成功</p>
-        <h2 id="unlock-title">
-          チャットが<span>解放</span>されました！
-        </h2>
-        <p className="unlock-text">メニューに「チャット」が追加されました。</p>
-        <p className="unlock-note">再読み込みすると、また隠れます。</p>
-        <div className="unlock-actions">
-          <button ref={openButton} type="button" className="button primary" onClick={onOpen}>
-            チャットをひらく →
-          </button>
-          <button type="button" className="button secondary" onClick={onClose}>
-            あとで
-          </button>
-        </div>
+        <VStack gap={3} hAlign="center">
+          <Text type="label" color="accent" weight="semibold">隠しコマンド成功</Text>
+          <Heading level={2} id="unlock-title" justify="center" textWrap="balance">
+            チャットが<mark className="unlock-mark">解放</mark>されました！
+          </Heading>
+          <Text type="body" justify="center" display="block">メニューに「チャット」が追加されました。</Text>
+          <Text type="supporting" color="secondary" justify="center" display="block">再読み込みすると、また隠れます。</Text>
+          <HStack gap={2} hAlign="center" wrap="wrap">
+            <Button ref={openButton} variant="primary" size="lg" label="チャットをひらく" onClick={onOpen} endContent={<ArrowRightIcon width={16} height={16} />} />
+            <Button size="lg" label="あとで" onClick={onClose} />
+          </HStack>
+        </VStack>
       </div>
     </div>
   );
