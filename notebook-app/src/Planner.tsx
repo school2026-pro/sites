@@ -1,78 +1,1361 @@
-'use client';
-import SchoolDay from './SchoolDay';
-import Chat from './Chat';
-import { createTapCounter, forgetOldUnlock } from './secret';
-import Unlock from './Unlock';
-import {type SchoolDay as SchoolDayRecord} from './school-model';
-import {useCallback,useEffect,useRef,useState} from 'react';
-import {Entry,Reflection,addDays,todayJST,categories,insights,overlaps,validDate,entryInput,reflectionInput} from './model';
-export type PlannerApi=(path:string,method?:string,body?:unknown)=>Promise<any>;
-type Props={uid?:string;signedIn:boolean;displayName:string;api:PlannerApi;onSignIn:()=>void;onSignOut:()=>Promise<void>};
-type Draft=Omit<Entry,'id'|'version'> & {id?:string;version?:number};
-const names=['日','月','火','水','木','金','土'];
-const dateLabel=(d:string)=>{const x=new Date(d+'T12:00:00Z');return `${x.getUTCMonth()+1}月${x.getUTCDate()}日（${names[x.getUTCDay()]}）`;};
-const monthLabel=(d:string)=>`${d.slice(0,4)}年 ${Number(d.slice(5,7))}月`;
-function moveMonth(d:string,n:number){const x=new Date(d.slice(0,7)+'-01T12:00:00Z');x.setUTCMonth(x.getUTCMonth()+n);return x.toISOString().slice(0,10);}
-const blankReview=(date:string):Reflection=>({date,mood:3,focus:3,minutes:0,wins:'',obstacles:'',learned:'',next_action:'',version:0});
-const freshEntry=(date:string):Draft=>({date,title:'',kind:'task',start:null,end:null,category:'学習',priority:2,notes:'',done:0});
-const sorted=(es:Entry[])=>[...es].sort((a,b)=>(a.start||'99').localeCompare(b.start||'99')||a.priority-b.priority||a.title.localeCompare(b.title,'ja'));
-const bound=(d:string)=>d<'2000-01-01'?'2000-01-01':d>'2100-12-31'?'2100-12-31':d;
-const range=(date:string)=>({from:bound(addDays(date.slice(0,7)+'-01',-42)),to:bound(addDays(moveMonth(date,1),42))});
-const stamp=(e:Entry)=>e.start?`${e.start}${e.end?'–'+e.end:''}`:e.kind==='event'?'終日':'時刻なし';
-const navIcons:Record<string,React.ReactNode>={today:<><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 11h18m-13 5 3 3 5-6"/></>,school:<><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 9v12m0-6h12"/></>,calendar:<><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 11h18m-13 4h2m4 0h2m-8 3h2m4 0h2"/></>,review:<><path d="M12 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3v-6M16 3l5 5-9 9-5 1 1-5Z"/></>,insights:<><path d="M4 3v17h17M8 15l4-5 4 2 5-7"/></>,chat:<><path d="M21 11a8 8 0 0 1-8 8H7l-5 3 2-6a8 8 0 0 1-1-5 8 8 0 0 1 8-8h2a8 8 0 0 1 8 8Z"/><path d="M7 10h10M7 14h6"/></>};
-const shortNav:Record<string,string>={today:'今日',school:'時間割',calendar:'予定表',review:'振り返り',insights:'記録',chat:'チャット'};
-const pageHints:Record<string,string>={today:'今日の予定と、学校の準備をひと目で。',school:'授業ごとの持ち物をまとめて、準備を軽やかに。',calendar:'一週間も、一か月も。自分のペースを見渡そう。',review:'できたことを見つけて、明日の一歩へ。',insights:'積み重ねた記録から、自分のリズムを見つけよう。',chat:'名前やコードでつながる、友だちとの会話。'};
-export default function Planner({uid,signedIn,displayName,api,onSignIn,onSignOut}:Props){
- const [demo,setDemo]=useState(false),[view,setView]=useState(()=>window.location.hash==='#school'?'school':'today'),[calendar,setCalendar]=useState('month'),[date,setDate]=useState(todayJST),[entries,setEntries]=useState<Entry[]>([]),[reflections,setReflections]=useState<Reflection[]>([]),[loading,setLoading]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[limited,setLimited]=useState(false),[filter,setFilter]=useState('すべて');
- const [editor,setEditor]=useState<Draft|null>(null),[editorError,setEditorError]=useState(''),[busy,setBusy]=useState(false),[review,setReview]=useState<Reflection>(()=>blankReview(date)),[dirty,setDirty]=useState(false),[reviewStatus,setReviewStatus]=useState(''),[undo,setUndo]=useState<{id:string;version:number;entry?:Entry}|null>(null);
- const [schooldays,setSchooldays]=useState<SchoolDayRecord[]>([]),[schoolDirty,setSchoolDirty]=useState(false),[chatDirty,setChatDirty]=useState(false);
- const dlg=useRef<HTMLDialogElement>(null),editorOrigin=useRef<HTMLElement|null>(null),requestNumber=useRef(0),signedInRef=useRef(signedIn);
- const active=signedIn||demo,today=todayJST(),stats=insights(entries,reflections,date);
- useEffect(()=>{window.scrollTo(0,0);},[view,active]);
- const message=(text:string)=>{setNotice(text);};
- // 隠しコマンド（secret.ts）：見出しを素早く5回タップすると演出が出て、チャットがメニューに現れる。
- // 解放はこのページを開いている間だけ（再読み込みで隠れる）。
- const [chatOpen,setChatOpen]=useState(false),[celebrate,setCelebrate]=useState(false);
- useEffect(()=>{forgetOldUnlock();},[]);
- const unlockRef=useRef(()=>{});
- unlockRef.current=()=>{if(chatOpen){message('チャットはメニューにあります。');return;}setChatOpen(true);setCelebrate(true);};
- const secretTap=useRef(createTapCounter(()=>unlockRef.current())).current;
- function hideChat(){if(busy){message('保存処理が終わるまでお待ちください。');return;}if(chatDirty&&!confirm('未保存の入力を破棄して、チャットを隠しますか？'))return;setChatDirty(false);setChatOpen(false);setView('today');setError('');message('チャットをメニューから隠しました。');}
- function requestLogin(){if(busy)return;if((dirty||schoolDirty||chatDirty||editor)&&!confirm('未保存の入力を破棄してログイン画面を開きますか？'))return;onSignIn();}
- async function requestLogout(){if(busy)return;if((dirty||schoolDirty||chatDirty||editor)&&!confirm('未保存の入力を破棄してログアウトしますか？'))return;setBusy(true);try{await onSignOut();}catch(e){setError((e as Error).message);setBusy(false);}}
+import SchoolDay from "./SchoolDay";
+import Chat from "./Chat";
+import { createTapCounter, forgetOldUnlock } from "./secret";
+import Unlock from "./Unlock";
+import type {ComponentType, SVGProps} from 'react';
+import {AppShell} from '@astryxdesign/core/AppShell';
+import {TopNav, TopNavHeading} from '@astryxdesign/core/TopNav';
+import {SideNav, SideNavItem, SideNavSection} from '@astryxdesign/core/SideNav';
+import {Icon} from '@astryxdesign/core/Icon';
+import {VStack, HStack, StackItem} from '@astryxdesign/core/Stack';
+import {Grid} from '@astryxdesign/core/Grid';
+import {Center} from '@astryxdesign/core/Center';
+import {Card} from '@astryxdesign/core/Card';
+import {Heading} from '@astryxdesign/core/Heading';
+import {Text} from '@astryxdesign/core/Text';
+import {Button} from '@astryxdesign/core/Button';
+import {IconButton} from '@astryxdesign/core/IconButton';
+import {Badge} from '@astryxdesign/core/Badge';
+import {Token} from '@astryxdesign/core/Token';
+import {Banner} from '@astryxdesign/core/Banner';
+import {Link} from '@astryxdesign/core/Link';
+import {List} from '@astryxdesign/core/List';
+import {Item} from '@astryxdesign/core/Item';
+import {Divider} from '@astryxdesign/core/Divider';
+import {Spinner} from '@astryxdesign/core/Spinner';
+import {StatusDot} from '@astryxdesign/core/StatusDot';
+import {EmptyState} from '@astryxdesign/core/EmptyState';
+import {ProgressBar} from '@astryxdesign/core/ProgressBar';
+import {Dialog, DialogHeader} from '@astryxdesign/core/Dialog';
+import {SegmentedControl, SegmentedControlItem} from '@astryxdesign/core/SegmentedControl';
+import {TextInput} from '@astryxdesign/core/TextInput';
+import {TextArea} from '@astryxdesign/core/TextArea';
+import {NumberInput} from '@astryxdesign/core/NumberInput';
+import {CheckboxInput} from '@astryxdesign/core/CheckboxInput';
+import {Selector} from '@astryxdesign/core/Selector';
+import {DateInput} from '@astryxdesign/core/DateInput';
+import {TimeInput} from '@astryxdesign/core/TimeInput';
+import type {ISODateString} from '@astryxdesign/core/Calendar';
+import type {ISOTimeString} from '@astryxdesign/core/TimeInput';
+import {
+  CalendarDaysIcon, TableCellsIcon, CalendarIcon, PencilSquareIcon, ChartBarIcon, ChatBubbleLeftRightIcon, BookOpenIcon,
+  ClockIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon, ArrowRightIcon, ArrowDownTrayIcon, CheckCircleIcon,
+} from '@heroicons/react/24/outline';
+import {
+  CalendarDaysIcon as CalendarDaysSolid, TableCellsIcon as TableCellsSolid, CalendarIcon as CalendarSolid,
+  PencilSquareIcon as PencilSquareSolid, ChartBarIcon as ChartBarSolid, ChatBubbleLeftRightIcon as ChatBubbleLeftRightSolid,
+  CheckCircleIcon as CheckCircleSolid,
+} from '@heroicons/react/24/solid';
 
- const load=useCallback(async()=>{if(!signedIn||demo)return;const seq=++requestNumber.current;setLoading(true);setError('');try{const p=range(date);const data=await api(`?from=${p.from}&to=${p.to}`);if(seq!==requestNumber.current)return;setEntries(data.entries);setReflections(data.reflections);setLimited(data.limited);setSchooldays(data.schooldays||[]);}catch(e){if(seq===requestNumber.current)setError((e as Error).message);}finally{if(seq===requestNumber.current)setLoading(false);}},[date,signedIn,demo,api]);
- useEffect(()=>{load();},[load]);
- useEffect(()=>{const subscribe=(api as any).subscribe;return subscribe?subscribe(()=>{if(!dirty&&!schoolDirty&&!editor&&!busy)void load();}):undefined;},[api,load,dirty,schoolDirty,editor,busy]);
- useEffect(()=>{if(dirty)return;const existing=reflections.find(r=>r.date===date);setReview(existing||blankReview(date));},[date,reflections,dirty]);
- useEffect(()=>{const before=(e:BeforeUnloadEvent)=>{if(dirty||schoolDirty||chatDirty||editor){e.preventDefault();e.returnValue='';}};window.addEventListener('beforeunload',before);return()=>window.removeEventListener('beforeunload',before);},[dirty,schoolDirty,chatDirty,editor]);
- useEffect(()=>{if(editor&&!dlg.current?.open)dlg.current?.showModal();if(!editor&&dlg.current?.open)dlg.current.close();},[editor]);
- useEffect(()=>{const fn=()=>{if(document.visibilityState==='visible'&&signedIn&&!demo&&!dirty&&!schoolDirty&&!editor&&!busy)load();};document.addEventListener('visibilitychange',fn);return()=>document.removeEventListener('visibilitychange',fn);},[load,signedIn,demo,dirty,schoolDirty,editor,busy]);
- const navigate=(nextView:string,nextDate=date)=>{if(nextView===view&&bound(nextDate)===date)return;if(busy){message('保存処理が終わるまでお待ちください。');return;}if((dirty||schoolDirty||chatDirty)&&!confirm('未保存の入力があります。変更を破棄して移動しますか？'))return;setDirty(false);setSchoolDirty(false);setChatDirty(false);setReviewStatus('');setView(nextView);setDate(bound(nextDate));setError('');};
- function startDemo(){setDemo(true);setEntries([{...freshEntry(today),id:'demo-task',version:1,title:'サンプル：英語の音読を10分',start:'17:00',end:'17:10'} as Entry,{...freshEntry(today),id:'demo-event',version:1,kind:'event',title:'サンプル：明日の持ち物を確認',start:'20:00',end:'20:15',category:'生活'} as Entry]);setReflections([]);}
- function openEditor(e?:Entry,day=date,title='',notes=''){if(busy||loading)return;editorOrigin.current=document.activeElement as HTMLElement;setEditor(e?{...e}:{...freshEntry(day),title,notes});setEditorError('');}
- function closeEditor(){if(busy)return;if(editor&&!confirm('予定の編集を閉じますか？未保存の入力は破棄されます。'))return;setEditor(null);setEditorError('');editorOrigin.current?.focus();}
- async function saveEntry(e:React.FormEvent){e.preventDefault();if(!editor||busy||loading)return;setBusy(true);setEditorError('');try{entryInput(editor);let id=editor.id,version=editor.version||0;if(demo){id=id||crypto.randomUUID();version++;}else{const r=await api(id?`/entries/${id}`:'/entries',id?'PUT':'POST',editor);id=r.id;version=r.version;}const saved={...editor,id:id!,version} as Entry;setEntries(es=>[...es.filter(x=>x.id!==id),saved]);setEditor(null);message('予定を保存しました。');}catch(e){setEditorError((e as Error).message);}finally{requestNumber.current++;setLoading(false);setBusy(false);}}
- async function changeEntry(e:Entry,patch:Partial<Entry>){if(busy||loading)return;setBusy(true);setError('');try{const next={...e,...patch},result=demo?{version:e.version+1}:await api('/entries/'+e.id,'PUT',next);setEntries(es=>es.map(x=>x.id===e.id?{...next,version:result.version}:x));message(patch.date?'日付を変更しました。':patch.done?'完了にしました。':'未完了に戻しました。');}catch(err){setError((err as Error).message);}finally{requestNumber.current++;setLoading(false);setBusy(false);}}
- async function deleteEntry(){if(!editor?.id||busy||loading)return;setBusy(true);try{const e=editor as Entry;const result=demo?{version:e.version+1}:await api('/entries/'+e.id,'DELETE',{version:e.version});setUndo({id:e.id,version:result.version,entry:demo?e:undefined});setEntries(es=>es.filter(x=>x.id!==e.id));setEditor(null);message('予定を削除しました。「元に戻す」で復元できます。');}catch(e){setEditorError((e as Error).message);}finally{requestNumber.current++;setLoading(false);setBusy(false);}}
- async function restore(){if(!undo||busy||loading)return;setBusy(true);try{if(demo){const e=undo.entry;if(e)setEntries(es=>[...es,{...e,version:undo.version+1}]);}else{await api('/entries/'+undo.id,'PATCH',{version:undo.version,restore:true});await load();}setUndo(null);message('予定を復元しました。');}catch(e){setError((e as Error).message);}finally{requestNumber.current++;setLoading(false);setBusy(false);}}
- function editReview(patch:Partial<Reflection>){if(busy)return;setReview(r=>({...r,...patch}));setDirty(true);setReviewStatus('未保存の変更があります');}
- async function saveReview(e:React.FormEvent){e.preventDefault();if(busy||loading)return;setBusy(true);setReviewStatus('保存中…');try{reflectionInput(review);const result=demo?{version:review.version+1}:await api('/reflection','PUT',review);const saved={...review,version:result.version};setReview(saved);setReflections(rs=>[...rs.filter(r=>r.date!==date),saved]);setDirty(false);setReviewStatus('保存しました');message('振り返りを保存しました。');}catch(e){setReviewStatus((e as Error).message);}finally{requestNumber.current++;setLoading(false);setBusy(false);}}
- async function exportData(){if(busy||loading)return;setBusy(true);try{const data=demo?{format:'school-planner-demo',entries,reflections}:await api('/export');const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`school-planner-${today}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);message('バックアップを書き出しました。');}catch(e){setError((e as Error).message);}finally{requestNumber.current++;setLoading(false);setBusy(false);}}
- async function saveSchoolDay(d:SchoolDayRecord){const version=demo?d.version+1:(await api('/schoolday','PUT',d)).version;setSchooldays(ds=>[...ds.filter(x=>x.date!==d.date),{...d,version}]);return version;}
- const dayEntries=sorted(entries.filter(e=>e.date===date&&(filter==='すべて'||e.category===filter))),dayTasks=entries.filter(e=>e.date===date&&e.kind==='task'),doneTasks=dayTasks.filter(e=>e.done),overdue=entries.filter(e=>e.kind==='task'&&!e.done&&e.date<today),conflicts=editor?overlaps(entries,editor):[];
- const navItems=[['today','今日の予定','◷'],['school','時間割・持ち物','▤'],['calendar','カレンダー','▦'],['review','一日の振り返り','✎'],['insights','一週間の記録','↗'],['chat','チャット','☏']];
- const entryRow=(e:Entry)=> <article className={'entry '+(e.done?'is-done':'')} key={e.id}><button className={'entry-check '+(e.kind==='event'?'is-event':'')} disabled={busy||loading||e.kind==='event'} aria-label={e.kind==='event'?'予定':`${e.title}を${e.done?'未完了':'完了'}にする`} onClick={()=>changeEntry(e,{done:e.done?0:1})}>{e.kind==='event'?'◷':e.done?'✓':''}</button><button className="entry-open" onClick={()=>openEditor(e)}><span className="entry-meta"><span className={'tag cat-'+categories.indexOf(e.category)}>{e.category}</span><span>{stamp(e)}</span>{e.priority===1&&<span className="important">優先</span>}</span><strong>{e.title}</strong>{e.notes&&<span className="entry-note">{e.notes}</span>}</button><span className="entry-arrow" aria-hidden="true">↗</span></article>;
- function calendarContent(){const first=date.slice(0,7)+'-01',start=addDays(first,-((new Date(first+'T12:00:00Z').getUTCDay()+6)%7)),days=Array.from({length:42},(_,i)=>addDays(start,i));const weekStart=addDays(date,-((new Date(date+'T12:00:00Z').getUTCDay()+6)%7));return <><div className="calendar-heading"><div className="month-arrows"><button aria-label="前の期間" onClick={()=>navigate('calendar',calendar==='month'?moveMonth(date,-1):addDays(date,-7))}>←</button><h2>{calendar==='month'?monthLabel(date):`${dateLabel(weekStart)}〜`}</h2><button aria-label="次の期間" onClick={()=>navigate('calendar',calendar==='month'?moveMonth(date,1):addDays(date,7))}>→</button></div><div className="segmented"><button aria-pressed={calendar==='month'} onClick={()=>setCalendar('month')}>月</button><button aria-pressed={calendar==='week'} onClick={()=>setCalendar('week')}>週</button></div></div>{calendar==='month'?<div className="month-grid" aria-label="月間カレンダー">{['月','火','水','木','金','土','日'].map(d=><span className="weekday" key={d}>{d}</span>)}{days.map(d=>{const es=entries.filter(e=>e.date===d);return <button key={d} className={'calendar-day '+(d===date?'selected ':'')+(d===today?'is-today ':'')+(d.slice(0,7)!==date.slice(0,7)?'outside':'')} disabled={!validDate(d)} onClick={()=>navigate('calendar',d)} aria-label={`${dateLabel(d)}、予定${es.length}件${reflections.some(r=>r.date===d)?'、振り返りあり':''}`} aria-pressed={d===date}><span className="day-number">{Number(d.slice(8))}</span><span className="calendar-mini">{es.slice(0,2).map(e=><span className={'mini-title '+(e.done?'mini-done':'')} key={e.id}>{e.start&&e.start+' '}{e.title}</span>)}{es.length>2&&<span>+{es.length-2}件</span>}</span><span className="day-dots">{es.length>0&&<i/>}{reflections.some(r=>r.date===d)&&<i className="reflection-dot"/>}</span></button>;})}</div>:<div className="week-list">{Array.from({length:7},(_,i)=>addDays(weekStart,i)).filter(validDate).map(d=><section key={d} className={d===today?'week-today':''}><div className="week-day-heading"><button onClick={()=>navigate('today',d)}>{dateLabel(d)}{d===today?' ・今日':''}</button><button aria-label={dateLabel(d)+'に予定を追加'} onClick={()=>openEditor(undefined,d)}>＋</button></div>{entries.filter(e=>e.date===d).length?sorted(entries.filter(e=>e.date===d)).map(entryRow):<p className="small-muted">予定はありません</p>}</section>)}</div>}<section className="panel selected-day"><div className="section-title"><h2>{dateLabel(date)}の予定</h2><button className="text-button" onClick={()=>openEditor()}>＋ 追加</button></div>{dayEntries.length?dayEntries.map(entryRow):<p className="empty-small">日付を選んで、予定を追加できます。</p>}</section></>;}
- return <div className="app-shell"><a className="skip" href="#planner-main">本文へ</a>{celebrate&&<Unlock onOpen={()=>{setCelebrate(false);navigate('chat');}} onClose={()=>setCelebrate(false)}/>}<header className="app-header"><a href="https://school2026-pro.github.io/sites/" className="brand"><img className="brand-mark" src="../assets/mark.svg" width="36" height="36" alt=""/><span>スクールライフ完全攻略<small>マイ手帳</small></span></a><div className="account">{signedIn?<><span>{displayName}の手帳</span><button className="text-button" disabled={busy} onClick={requestLogout}>ログアウト</button></>:demo?<><span>操作体験中</span><button className="text-button" onClick={requestLogin}>ログインして使う</button></>:<button onClick={requestLogin} className="button primary">ログイン</button>}</div></header>
- {!active?<main className="landing" id="planner-main"><div className="landing-copy"><span className="eyebrow">学校生活を、自分のペースで。</span><h1>今日を整える。<br/><em>明日につなげる。</em></h1><p>時間割も、持ち物も、予定も。ひとつの手帳に。<br/>できたことを見つけて、次の一歩を決めよう。</p><div className="landing-actions"><button className="button primary" onClick={requestLogin}>メールでログイン・新規登録 →</button><button className="button secondary" onClick={startDemo}>保存せずに操作を試す</button></div><p className="small-muted">予定・振り返りはログインした本人の画面にだけ表示されます。</p></div><div className="landing-card"><div className="note-date"><span>{dateLabel(today)}</span><span>わたしの一日</span></div><h2>一日を、三つのステップで。</h2><ol><li><b>01</b><span><strong>予定を置く</strong>授業の後、何をする？</span></li><li><b>02</b><span><strong>できたら、チェック</strong>小さな達成も、見える形に。</span></li><li><b>03</b><span><strong>次の一歩を残す</strong>気づいたことを、明日の予定へ。</span></li></ol><div className="note-footer">置く → やる → ふり返る</div></div><div className="landing-features"><article><h3>授業と準備を、ひとつに</h3><p>毎日の時間割を書いて、持ち物をチェック。週全体も見渡せます。</p></article><article><h3>振り返りを深める</h3><p>できたこと、つまずき、学び、次の一歩を整理。</p></article><article><h3>記録から気づく</h3><p>一週間の実績を見て、無理のない計画に調整。</p></article></div></main>:<div className="workspace"><aside className="sidebar"><span className="eyebrow">マイ手帳</span><nav aria-label="手帳メニュー">{navItems.filter(([id])=>id!=='chat'||chatOpen).map(([id,label])=><button key={id} className={view===id?'active':''} onClick={()=>navigate(id)} aria-current={view===id?'page':undefined}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{navIcons[id]}</svg><span className="nav-long">{label}</span><span className="nav-short">{shortNav[id]}</span></button>)}</nav><div className="sidebar-note"><strong>自分のための記録。</strong><p>うまくいかなかった日も、次のヒントになります。</p></div><a href="https://school2026-pro.github.io/sites/#day">学校の日課表を見る ↗</a><button className="export-button" disabled={busy} onClick={exportData}>手帳の記録を書き出す ↓</button></aside><main id="planner-main" className={"main-content view-"+view}><div className="page-top"><div><span className="eyebrow">{view==='chat'?'友だちとチャット':view==='today'?'今日の予定':view==='school'?'授業と持ち物':view==='calendar'?'予定を見渡す':view==='review'?'一日の振り返り':'この7日間'}</span><h1 className="secret-tap" onClick={secretTap}>{view==='chat'?'友だちと、つながろう。':view==='today'?'今日を、整えよう。':view==='school'?'授業も、準備も。':view==='calendar'?'予定を、見渡そう。':view==='review'?'一日を、明日につなぐ。':'一週間の、足あと。'}</h1><p className="page-hint">{pageHints[view]}</p></div>{view==='chat'?<button className="button secondary" disabled={busy} onClick={hideChat}>メニューから隠す</button>:view==='school'?<button className="button secondary" disabled={busy} onClick={()=>navigate('school',addDays(today,1))}>明日の準備へ →</button>:<button className="button primary" disabled={loading} onClick={()=>openEditor()}>＋ 予定を追加</button>}</div>{demo&&<div className="demo-banner">操作体験モード：入力は保存されず、再読込で消えます。<button className="text-button" onClick={requestLogin}>ログインして保存する →</button></div>}{view!=='chat'&&<div className="date-toolbar"><label>表示する日<input type="date" disabled={busy} value={date} min="2000-01-01" max="2100-12-31" onInput={e=>{if(validDate(e.currentTarget.value))navigate(view,e.currentTarget.value);}}/></label><button className="text-button" onClick={()=>navigate(view,today)}>今日に戻る</button>{loading&&<span role="status">読込中…</span>}</div>}{error&&<div className="error" role="alert">{error}<button onClick={load} disabled={loading}>再読込</button>{!signedInRef.current&&<button className="text-button" onClick={requestLogin}>ログインし直す</button>}</div>}{limited&&<p className="error">表示件数の上限に達しています。古い未完了の予定を整理してください。集計は表示分のみです。</p>}<div className="notice" role="status" aria-live="polite">{notice}{undo&&<button disabled={busy} onClick={restore}>元に戻す</button>}</div>
- {view==='today'&&<><section className="day-summary"><div><span>{date===today?'今日':dateLabel(date)}</span><h2>{dateLabel(date)}</h2><p>やることを、できる量から。</p></div><div className="progress-wrap"><strong>{doneTasks.length}<small> / {dayTasks.length}</small></strong><span>タスク完了</span><progress value={doneTasks.length} max={dayTasks.length||1} aria-label="選択日のタスク達成"/></div></section><SchoolDay compact date={date} days={schooldays} demo={demo} loading={loading} busy={busy} onSave={saveSchoolDay} onDirty={setSchoolDirty} onBusy={setBusy} onNavigate={d=>navigate('school',d)}/><div className="today-layout"><section className="panel"><div className="section-title"><h2>この日の予定</h2><label className="sr-only" htmlFor="category-filter">分類で絞り込み</label><select id="category-filter" value={filter} onChange={e=>setFilter(e.currentTarget.value)}>{['すべて',...categories].map(c=><option key={c}>{c}</option>)}</select></div>{loading?<p className="empty-small">予定を読み込んでいます…</p>:dayEntries.length?dayEntries.map(entryRow):<div className="empty"><span>＋</span><h3>{filter==='すべて'?'まだ予定はありません':'この分類の予定はありません'}</h3><p>今日やることを、一つから。</p><button className="button secondary" onClick={()=>openEditor()}>最初の予定を追加</button></div>}</section><aside className="daily-side"><section className="reflection-invite"><span className="eyebrow">夜のひとこと</span><h2>今日、どんな一日だった？</h2><p>できたことを一つ見つけるだけでも、振り返りになります。</p><button className="text-button" onClick={()=>navigate('review')}>振り返りを書く →</button></section>{overdue.length>0&&<section className="panel overdue"><h2>日付を過ぎたタスク <small>{overdue.length}件</small></h2><p className="small-muted">そのままにせず、予定を整えよう。</p>{overdue.slice(0,5).map(e=><div key={e.id}><button className="overdue-title" onClick={()=>openEditor(e)}>{e.title}<small>{dateLabel(e.date)}</small></button><button className="text-button" disabled={busy} onClick={()=>changeEntry(e,{date:today})}>今日へ</button></div>)}{overdue.length>5&&<p className="small-muted">ほか{overdue.length-5}件。カレンダーで確認できます。</p>}</section>}</aside></div></>}
- {view==='chat'&&chatOpen&&(signedIn&&uid?<Chat key={uid} uid={uid} onDraftChange={setChatDirty} onBusy={setBusy}/>:<section className="chat-start panel"><span className="eyebrow">友だちとチャット</span><h2>友だちとの会話は、ログインしてから。</h2><p>ユーザー名・8文字のコードから相手を探せます。相手が承認すると会話が始まります。</p><button className="button primary" onClick={requestLogin}>ログインしてチャットを使う →</button></section>)}
- {view==='calendar'&&calendarContent()}
- {view==='review'&&<div className="review-layout"><form className="panel review-form" onSubmit={saveReview}><fieldset className="form-fieldset" disabled={busy}><div className="section-title"><h2>{dateLabel(date)}の振り返り</h2><span className="saved-dot">{review.version?'記録あり':'新しい記録'}</span></div>{loading?<p className="empty-small">振り返りを読み込んでいます…</p>:date>today?<p className="empty-small">振り返りは今日までの日付で書けます。</p>:<><div className="rating-row">{(['mood','focus'] as const).map((key,i)=><fieldset key={key}><legend>{i?'集中できた？':'一日の満足度は？'}</legend><div className="ratings">{[1,2,3,4,5].map(n=><button type="button" key={n} aria-pressed={review[key]===n} aria-label={`${i?'集中度':'満足度'} ${n} / 5`} onClick={()=>editReview({[key]:n})}>{n}</button>)}</div><small>1：低い　5：高い</small></fieldset>)}</div><label className="minutes">学習した時間<span><input type="number" min="0" max="1440" value={review.minutes} onChange={e=>editReview({minutes:Number(e.currentTarget.value)})} required/> 分</span></label>{([['wins','できたこと','小さなことでもOK。何を、どこまでできた？'],['obstacles','つまずいたこと','いつ・何が気になった？責めずに、状況を書こう。'],['learned','そこから気づいたこと','うまくいった条件や、次に変えられそうなことは？'],['next_action','次の一歩','例：夕食後、英単語を5個だけ確認する']] as const).map(([key,title,placeholder],i)=><label className="review-field" key={key}><span><b>0{i+1}</b>{title}</span><textarea maxLength={key==='next_action'?500:4000} rows={key==='next_action'?2:3} placeholder={placeholder} value={review[key]} onChange={e=>editReview({[key]:e.currentTarget.value})}/></label>)}<div className="save-bar"><span role="status">{reviewStatus||'自動保存ではありません'}</span><button className="button primary" disabled={busy||loading} type="submit">{busy?'保存中…':'振り返りを保存'}</button></div></>}</fieldset></form><aside><section className="reflection-invite"><span className="eyebrow">ふり返る → 次の予定</span><h2>気づきを、行動に。</h2><p>「次の一歩」を明日のタスクにして、無理なく試してみよう。</p><button className="button secondary" disabled={!review.next_action.trim()||dirty||date>today||busy} onClick={()=>{const next=addDays(date,1);const title=review.next_action.trim().slice(0,120);if(entries.some(e=>e.kind==='task'&&e.date===next&&e.title===title)){message('同じ日付・タイトルのタスクが既にあります。');return;}openEditor(undefined,next,title,review.next_action.trim().length>120?review.next_action.trim():'');}}>次の一歩を翌日の予定へ →</button>{dirty&&<p className="small-muted">まず振り返りを保存してください。</p>}</section><section className="panel review-plan"><h3>予定と、できたことを見比べる</h3><p>{dayTasks.length}件のタスクのうち、{doneTasks.length}件を完了。</p>{dayTasks.length?<ul>{dayTasks.slice(0,6).map(e=><li key={e.id}><span>{e.done?'✓':'○'}</span>{e.title}</li>)}</ul>:<p className="small-muted">まだタスクを登録していない日も、振り返りを書けます。</p>}<p className="small-muted">残った予定は、今日の量や始めるタイミングが合っていたか考えるヒントに。</p></section><section className="panel review-hints"><h3>書くときのヒント</h3><p>「頑張った」で終わらせず、<strong>何を・いつ・どれくらい</strong>を入れると、あとから役立ちます。</p><p>次の行動は、一度に一つ。「いつ始めるか」まで決めるのがおすすめ。</p><p className="small-muted">記録に基づく集計と書くためのガイドです。生成AIによる文章評価ではありません。</p></section></aside></div>}
- {view==='insights'&&<><p className="section-intro">{dateLabel(addDays(date,-6))}〜{dateLabel(date)}。保存した予定と振り返りから集計しています。</p><div className="stat-grid"><section><span>タスクの完了</span><strong>{stats.done}<small> / {stats.tasks}件</small></strong></section><section><span>記録した学習時間</span><strong>{stats.minutes}<small> 分</small></strong></section><section><span>振り返りを書いた日</span><strong>{stats.days}<small> / 7日</small></strong></section></div><section className="panel"><h2>記録から見えること</h2><ul className="insight-list">{stats.messages.map(m=><li key={m}>{m}</li>)}</ul><p className="small-muted">保存された記録を使ったルールに基づく集計です。記録のない日や未登録の活動は含みません。</p></section><section className="panel weekly-chart"><h2>一日ずつ、記録を見よう。</h2><p className="small-muted">学習時間は自己記録です。『未記録』と0分を区別しています。</p><div className="week-bars">{Array.from({length:7},(_,i)=>addDays(date,i-6)).map(d=>{const r=reflections.find(r=>r.date===d),max=Math.max(60,...reflections.filter(r=>r.date>=addDays(date,-6)&&r.date<=date).map(r=>r.minutes));return <button key={d} onClick={()=>navigate('review',d)} aria-label={`${dateLabel(d)}、${r?r.minutes+'分、満足度'+r.mood+'、集中度'+r.focus:'未記録'}`}><span>{r?r.minutes+'分':'未記録'}</span><i style={{height:r?Math.max(3,r.minutes/max*100):3}} className={r?'':'unrecorded'}/><small>{Number(d.slice(5,7))}/{Number(d.slice(8))}</small></button>;})}</div></section><section className="panel history"><h2>振り返りの履歴</h2>{[...reflections].sort((a,b)=>b.date.localeCompare(a.date)).map(r=><button key={r.date} onClick={()=>navigate('review',r.date)}><span>{dateLabel(r.date)}</span><strong>{r.wins||'振り返りを記録しました'}</strong><span>→</span></button>)}{!reflections.length&&<p className="empty-small">最初の振り返りから、記録がつながります。</p>}</section></>}
- {view==='school'&&<SchoolDay key={date} date={date} days={schooldays} demo={demo} loading={loading} busy={busy} onSave={saveSchoolDay} onDirty={setSchoolDirty} onBusy={setBusy} onNavigate={d=>navigate('school',d)}/>}
- <footer className="workspace-footer"><button className="footer-export text-button" disabled={busy||loading} onClick={exportData}>手帳の記録を書き出す ↓</button><br/>{demo?'操作体験中はデータを保存しません。':'自分だけの手帳。記録はログイン中のアカウントに保存されます。'}<br/>学校公式サービスではありません。<a href="https://school2026-pro.github.io/sites/">学校案内へ戻る ↗</a></footer></main></div>}
- <dialog ref={dlg} className="entry-dialog" aria-labelledby="entry-dialog-title" onCancel={e=>{e.preventDefault();closeEditor();}} onClick={e=>{if(e.target===dlg.current){const b=dlg.current.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)closeEditor();}}}>{editor&&<form onSubmit={saveEntry}><fieldset className="form-fieldset editor-fields" disabled={busy}><div className="dialog-title"><div><span className="eyebrow">予定をつくる</span><h2 id="entry-dialog-title">{editor.id?'予定を編集':'新しい予定'}</h2></div><button type="button" aria-label="予定の編集を閉じる" onClick={closeEditor}>×</button></div><div className="segmented"><button type="button" aria-pressed={editor.kind==='task'} onClick={()=>setEditor({...editor,kind:'task'})}>✓ やること</button><button type="button" aria-pressed={editor.kind==='event'} onClick={()=>setEditor({...editor,kind:'event'})}>◷ 時間の決まった予定</button></div><label>タイトル<input autoFocus required maxLength={120} placeholder="例：数学のワークを2ページ" value={editor.title} onChange={e=>setEditor({...editor,title:e.currentTarget.value})}/></label><label>日付<input type="date" required min="2000-01-01" max="2100-12-31" value={editor.date} onInput={e=>setEditor({...editor,date:e.currentTarget.value})}/></label><div className="form-columns"><label>開始（空欄なら時刻なし）<input type="time" value={editor.start||''} onInput={e=>setEditor({...editor,start:e.currentTarget.value||null,...(!e.currentTarget.value?{end:null}:{})})}/></label><label>終了<input type="time" value={editor.end||''} required={editor.kind==='event'&&!!editor.start} onInput={e=>setEditor({...editor,end:e.currentTarget.value||null})}/></label></div><p className="small-muted">同じ日の予定を登録できます。日をまたぐ予定は日ごとに分けてください。</p><div className="form-columns"><label>分類<select value={editor.category} onChange={e=>setEditor({...editor,category:e.currentTarget.value})}>{categories.map(c=><option key={c}>{c}</option>)}</select></label><label>優先度<select value={editor.priority} onChange={e=>setEditor({...editor,priority:Number(e.currentTarget.value)})}><option value={1}>優先してやる</option><option value={2}>ふつう</option><option value={3}>余裕があれば</option></select></label></div><label>メモ<textarea rows={3} maxLength={4000} value={editor.notes} onChange={e=>setEditor({...editor,notes:e.currentTarget.value})} placeholder="場所・持ち物・やる範囲など"/></label>{conflicts.length>0&&<p className="conflict" role="status">時間が重なっています：{conflicts.map(e=>e.title).join('、')}。このまま登録することもできます。時刻なしの予定は重複判定の対象外です。</p>}{editorError&&<p className="error" role="alert">{editorError}</p>}<div className="dialog-actions">{editor.id?<button className="danger-button" type="button" disabled={busy} onClick={deleteEntry}>削除</button>:<span/>}<button className="button primary" type="submit" disabled={busy}>{busy?'保存中…':'予定を保存'}</button></div></fieldset></form>}</dialog>
- </div>;
+import {Sparkle, Squiggle, Loop, Dots, Arrow, Marker, Sticker} from './Doodles';
+import {IconTile} from './IconTile';
+
+type HeroIcon = ComponentType<SVGProps<SVGSVGElement>>;
+const VIEW_TONE: Record<string, 'blue' | 'green' | 'teal' | 'pink' | 'purple' | 'orange'> = {
+  today: 'blue', school: 'green', calendar: 'teal', review: 'pink', insights: 'purple', chat: 'orange',
+};
+const VIEW_STICKER: Record<string, string> = {
+  today: '☀️ きょう', school: '🎒 準備', calendar: '🗓️ 見渡す', review: '✍️ ふり返り', insights: '📈 足あと', chat: '💬 ひみつ',
+};
+const CAT_COLORS = ['blue', 'green', 'orange', 'purple', 'gray'] as const;
+import { type SchoolDay as SchoolDayRecord } from "./school-model";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Entry,
+  Reflection,
+  addDays,
+  todayJST,
+  categories,
+  insights,
+  overlaps,
+  validDate,
+  entryInput,
+  reflectionInput,
+} from "./model";
+export type PlannerApi = (
+  path: string,
+  method?: string,
+  body?: unknown,
+) => Promise<any>;
+type Props = {
+  uid?: string;
+  signedIn: boolean;
+  displayName: string;
+  api: PlannerApi;
+  onSignIn: () => void;
+  onSignOut: () => Promise<void>;
+};
+type Draft = Omit<Entry, "id" | "version"> & { id?: string; version?: number };
+const names = ["日", "月", "火", "水", "木", "金", "土"];
+const dateLabel = (d: string) => {
+  const x = new Date(d + "T12:00:00Z");
+  return `${x.getUTCMonth() + 1}月${x.getUTCDate()}日（${names[x.getUTCDay()]}）`;
+};
+const monthLabel = (d: string) =>
+  `${d.slice(0, 4)}年 ${Number(d.slice(5, 7))}月`;
+function moveMonth(d: string, n: number) {
+  const x = new Date(d.slice(0, 7) + "-01T12:00:00Z");
+  x.setUTCMonth(x.getUTCMonth() + n);
+  return x.toISOString().slice(0, 10);
+}
+const blankReview = (date: string): Reflection => ({
+  date,
+  mood: 3,
+  focus: 3,
+  minutes: 0,
+  wins: "",
+  obstacles: "",
+  learned: "",
+  next_action: "",
+  version: 0,
+});
+const freshEntry = (date: string): Draft => ({
+  date,
+  title: "",
+  kind: "task",
+  start: null,
+  end: null,
+  category: "学習",
+  priority: 2,
+  notes: "",
+  done: 0,
+});
+const sorted = (es: Entry[]) =>
+  [...es].sort(
+    (a, b) =>
+      (a.start || "99").localeCompare(b.start || "99") ||
+      a.priority - b.priority ||
+      a.title.localeCompare(b.title, "ja"),
+  );
+const bound = (d: string) =>
+  d < "2000-01-01" ? "2000-01-01" : d > "2100-12-31" ? "2100-12-31" : d;
+const range = (date: string) => ({
+  from: bound(addDays(date.slice(0, 7) + "-01", -42)),
+  to: bound(addDays(moveMonth(date, 1), 42)),
+});
+const stamp = (e: Entry) =>
+  e.start
+    ? `${e.start}${e.end ? "–" + e.end : ""}`
+    : e.kind === "event"
+      ? "終日"
+      : "時刻なし";
+const pageHints: Record<string, string> = {
+  today: "今日の予定と、学校の準備をひと目で。",
+  school: "授業ごとの持ち物をまとめて、準備を軽やかに。",
+  calendar: "一週間も、一か月も。自分のペースを見渡そう。",
+  review: "できたことを見つけて、明日の一歩へ。",
+  insights: "積み重ねた記録から、自分のリズムを見つけよう。",
+  chat: "名前やコードでつながる、友だちとの会話。",
+};
+export default function Planner({
+  uid,
+  signedIn,
+  displayName,
+  api,
+  onSignIn,
+  onSignOut,
+}: Props) {
+  const [demo, setDemo] = useState(false),
+    [view, setView] = useState(() =>
+      window.location.hash === "#school" ? "school" : "today",
+    ),
+    [calendar, setCalendar] = useState("month"),
+    [date, setDate] = useState(todayJST),
+    [entries, setEntries] = useState<Entry[]>([]),
+    [reflections, setReflections] = useState<Reflection[]>([]),
+    [loading, setLoading] = useState(false),
+    [error, setError] = useState(""),
+    [notice, setNotice] = useState(""),
+    [limited, setLimited] = useState(false),
+    [filter, setFilter] = useState("すべて");
+  const [editor, setEditor] = useState<Draft | null>(null),
+    [editorError, setEditorError] = useState(""),
+    [busy, setBusy] = useState(false),
+    [review, setReview] = useState<Reflection>(() => blankReview(date)),
+    [dirty, setDirty] = useState(false),
+    [reviewStatus, setReviewStatus] = useState(""),
+    [undo, setUndo] = useState<{
+      id: string;
+      version: number;
+      entry?: Entry;
+    } | null>(null);
+  const [schooldays, setSchooldays] = useState<SchoolDayRecord[]>([]),
+    [schoolDirty, setSchoolDirty] = useState(false),
+    [chatDirty, setChatDirty] = useState(false);
+  const dlg = useRef<HTMLDialogElement>(null),
+    editorOrigin = useRef<HTMLElement | null>(null),
+    requestNumber = useRef(0),
+    signedInRef = useRef(signedIn);
+  const active = signedIn || demo,
+    today = todayJST(),
+    stats = insights(entries, reflections, date);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [view, active]);
+  const message = (text: string) => {
+    setNotice(text);
+  };
+  // 隠しコマンド（secret.ts）：見出しを素早く5回タップすると演出が出て、チャットがメニューに現れる。
+  // 解放はこのページを開いている間だけ（再読み込みで隠れる）。
+  const [chatOpen, setChatOpen] = useState(false),
+    [celebrate, setCelebrate] = useState(false);
+  useEffect(() => {
+    forgetOldUnlock();
+  }, []);
+  const unlockRef = useRef(() => {});
+  unlockRef.current = () => {
+    if (chatOpen) {
+      message("チャットはメニューにあります。");
+      return;
+    }
+    setChatOpen(true);
+    setCelebrate(true);
+  };
+  const secretTap = useRef(createTapCounter(() => unlockRef.current())).current;
+  function hideChat() {
+    if (busy) {
+      message("保存処理が終わるまでお待ちください。");
+      return;
+    }
+    if (chatDirty && !confirm("未保存の入力を破棄して、チャットを隠しますか？"))
+      return;
+    setChatDirty(false);
+    setChatOpen(false);
+    setView("today");
+    setError("");
+    message("チャットをメニューから隠しました。");
+  }
+  function requestLogin() {
+    if (busy) return;
+    if (
+      (dirty || schoolDirty || chatDirty || editor) &&
+      !confirm("未保存の入力を破棄してログイン画面を開きますか？")
+    )
+      return;
+    onSignIn();
+  }
+  async function requestLogout() {
+    if (busy) return;
+    if (
+      (dirty || schoolDirty || chatDirty || editor) &&
+      !confirm("未保存の入力を破棄してログアウトしますか？")
+    )
+      return;
+    setBusy(true);
+    try {
+      await onSignOut();
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  }
+
+  const load = useCallback(async () => {
+    if (!signedIn || demo) return;
+    const seq = ++requestNumber.current;
+    setLoading(true);
+    setError("");
+    try {
+      const p = range(date);
+      const data = await api(`?from=${p.from}&to=${p.to}`);
+      if (seq !== requestNumber.current) return;
+      setEntries(data.entries);
+      setReflections(data.reflections);
+      setLimited(data.limited);
+      setSchooldays(data.schooldays || []);
+    } catch (e) {
+      if (seq === requestNumber.current) setError((e as Error).message);
+    } finally {
+      if (seq === requestNumber.current) setLoading(false);
+    }
+  }, [date, signedIn, demo, api]);
+  useEffect(() => {
+    load();
+  }, [load]);
+  useEffect(() => {
+    const subscribe = (api as any).subscribe;
+    return subscribe
+      ? subscribe(() => {
+          if (!dirty && !schoolDirty && !editor && !busy) void load();
+        })
+      : undefined;
+  }, [api, load, dirty, schoolDirty, editor, busy]);
+  useEffect(() => {
+    if (dirty) return;
+    const existing = reflections.find((r) => r.date === date);
+    setReview(existing || blankReview(date));
+  }, [date, reflections, dirty]);
+  useEffect(() => {
+    const before = (e: BeforeUnloadEvent) => {
+      if (dirty || schoolDirty || chatDirty || editor) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", before);
+    return () => window.removeEventListener("beforeunload", before);
+  }, [dirty, schoolDirty, chatDirty, editor]);
+  useEffect(() => {
+    if (editor && !dlg.current?.open) dlg.current?.showModal();
+    if (!editor && dlg.current?.open) dlg.current.close();
+  }, [editor]);
+  useEffect(() => {
+    const fn = () => {
+      if (
+        document.visibilityState === "visible" &&
+        signedIn &&
+        !demo &&
+        !dirty &&
+        !schoolDirty &&
+        !editor &&
+        !busy
+      )
+        load();
+    };
+    document.addEventListener("visibilitychange", fn);
+    return () => document.removeEventListener("visibilitychange", fn);
+  }, [load, signedIn, demo, dirty, schoolDirty, editor, busy]);
+  const navigate = (nextView: string, nextDate = date) => {
+    if (nextView === view && bound(nextDate) === date) return;
+    if (busy) {
+      message("保存処理が終わるまでお待ちください。");
+      return;
+    }
+    if (
+      (dirty || schoolDirty || chatDirty) &&
+      !confirm("未保存の入力があります。変更を破棄して移動しますか？")
+    )
+      return;
+    setDirty(false);
+    setSchoolDirty(false);
+    setChatDirty(false);
+    setReviewStatus("");
+    setView(nextView);
+    setDate(bound(nextDate));
+    setError("");
+  };
+  function startDemo() {
+    setDemo(true);
+    setEntries([
+      {
+        ...freshEntry(today),
+        id: "demo-task",
+        version: 1,
+        title: "サンプル：英語の音読を10分",
+        start: "17:00",
+        end: "17:10",
+      } as Entry,
+      {
+        ...freshEntry(today),
+        id: "demo-event",
+        version: 1,
+        kind: "event",
+        title: "サンプル：明日の持ち物を確認",
+        start: "20:00",
+        end: "20:15",
+        category: "生活",
+      } as Entry,
+    ]);
+    setReflections([]);
+  }
+  function openEditor(e?: Entry, day = date, title = "", notes = "") {
+    if (busy || loading) return;
+    editorOrigin.current = document.activeElement as HTMLElement;
+    setEditor(e ? { ...e } : { ...freshEntry(day), title, notes });
+    setEditorError("");
+  }
+  function closeEditor() {
+    if (busy) return;
+    if (
+      editor &&
+      !confirm("予定の編集を閉じますか？未保存の入力は破棄されます。")
+    )
+      return;
+    setEditor(null);
+    setEditorError("");
+    editorOrigin.current?.focus();
+  }
+  async function saveEntry(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editor || busy || loading) return;
+    setBusy(true);
+    setEditorError("");
+    try {
+      entryInput(editor);
+      let id = editor.id,
+        version = editor.version || 0;
+      if (demo) {
+        id = id || crypto.randomUUID();
+        version++;
+      } else {
+        const r = await api(
+          id ? `/entries/${id}` : "/entries",
+          id ? "PUT" : "POST",
+          editor,
+        );
+        id = r.id;
+        version = r.version;
+      }
+      const saved = { ...editor, id: id!, version } as Entry;
+      setEntries((es) => [...es.filter((x) => x.id !== id), saved]);
+      setEditor(null);
+      message("予定を保存しました。");
+    } catch (e) {
+      setEditorError((e as Error).message);
+    } finally {
+      requestNumber.current++;
+      setLoading(false);
+      setBusy(false);
+    }
+  }
+  async function changeEntry(e: Entry, patch: Partial<Entry>) {
+    if (busy || loading) return;
+    setBusy(true);
+    setError("");
+    try {
+      const next = { ...e, ...patch },
+        result = demo
+          ? { version: e.version + 1 }
+          : await api("/entries/" + e.id, "PUT", next);
+      setEntries((es) =>
+        es.map((x) =>
+          x.id === e.id ? { ...next, version: result.version } : x,
+        ),
+      );
+      message(
+        patch.date
+          ? "日付を変更しました。"
+          : patch.done
+            ? "完了にしました。"
+            : "未完了に戻しました。",
+      );
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      requestNumber.current++;
+      setLoading(false);
+      setBusy(false);
+    }
+  }
+  async function deleteEntry() {
+    if (!editor?.id || busy || loading) return;
+    setBusy(true);
+    try {
+      const e = editor as Entry;
+      const result = demo
+        ? { version: e.version + 1 }
+        : await api("/entries/" + e.id, "DELETE", { version: e.version });
+      setUndo({
+        id: e.id,
+        version: result.version,
+        entry: demo ? e : undefined,
+      });
+      setEntries((es) => es.filter((x) => x.id !== e.id));
+      setEditor(null);
+      message("予定を削除しました。「元に戻す」で復元できます。");
+    } catch (e) {
+      setEditorError((e as Error).message);
+    } finally {
+      requestNumber.current++;
+      setLoading(false);
+      setBusy(false);
+    }
+  }
+  async function restore() {
+    if (!undo || busy || loading) return;
+    setBusy(true);
+    try {
+      if (demo) {
+        const e = undo.entry;
+        if (e) setEntries((es) => [...es, { ...e, version: undo.version + 1 }]);
+      } else {
+        await api("/entries/" + undo.id, "PATCH", {
+          version: undo.version,
+          restore: true,
+        });
+        await load();
+      }
+      setUndo(null);
+      message("予定を復元しました。");
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      requestNumber.current++;
+      setLoading(false);
+      setBusy(false);
+    }
+  }
+  function editReview(patch: Partial<Reflection>) {
+    if (busy) return;
+    setReview((r) => ({ ...r, ...patch }));
+    setDirty(true);
+    setReviewStatus("未保存の変更があります");
+  }
+  async function saveReview(e: React.FormEvent) {
+    e.preventDefault();
+    if (busy || loading) return;
+    setBusy(true);
+    setReviewStatus("保存中…");
+    try {
+      reflectionInput(review);
+      const result = demo
+        ? { version: review.version + 1 }
+        : await api("/reflection", "PUT", review);
+      const saved = { ...review, version: result.version };
+      setReview(saved);
+      setReflections((rs) => [...rs.filter((r) => r.date !== date), saved]);
+      setDirty(false);
+      setReviewStatus("保存しました");
+      message("振り返りを保存しました。");
+    } catch (e) {
+      setReviewStatus((e as Error).message);
+    } finally {
+      requestNumber.current++;
+      setLoading(false);
+      setBusy(false);
+    }
+  }
+  async function exportData() {
+    if (busy || loading) return;
+    setBusy(true);
+    try {
+      const data = demo
+        ? { format: "school-planner-demo", entries, reflections }
+        : await api("/export");
+      const blob = new Blob([JSON.stringify(data, null, 2)], {
+          type: "application/json",
+        }),
+        url = URL.createObjectURL(blob),
+        a = document.createElement("a");
+      a.href = url;
+      a.download = `school-planner-${today}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      message("バックアップを書き出しました。");
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      requestNumber.current++;
+      setLoading(false);
+      setBusy(false);
+    }
+  }
+  async function saveSchoolDay(d: SchoolDayRecord) {
+    const version = demo
+      ? d.version + 1
+      : (await api("/schoolday", "PUT", d)).version;
+    setSchooldays((ds) => [
+      ...ds.filter((x) => x.date !== d.date),
+      { ...d, version },
+    ]);
+    return version;
+  }
+  const dayEntries = sorted(
+      entries.filter(
+        (e) =>
+          e.date === date && (filter === "すべて" || e.category === filter),
+      ),
+    ),
+    dayTasks = entries.filter((e) => e.date === date && e.kind === "task"),
+    doneTasks = dayTasks.filter((e) => e.done),
+    overdue = entries.filter(
+      (e) => e.kind === "task" && !e.done && e.date < today,
+    ),
+    conflicts = editor ? overlaps(entries, editor) : [];
+  const navItems: [string, string, string, HeroIcon, HeroIcon][] = [
+    ['today', '今日の予定', '今日', CalendarDaysIcon, CalendarDaysSolid],
+    ['school', '時間割・持ち物', '時間割', TableCellsIcon, TableCellsSolid],
+    ['calendar', 'カレンダー', '予定表', CalendarIcon, CalendarSolid],
+    ['review', '一日の振り返り', '振り返り', PencilSquareIcon, PencilSquareSolid],
+    ['insights', '一週間の記録', '記録', ChartBarIcon, ChartBarSolid],
+    ['chat', 'チャット', 'チャット', ChatBubbleLeftRightIcon, ChatBubbleLeftRightSolid],
+  ];
+  const visibleNav = navItems.filter(([id]) => id !== 'chat' || chatOpen);
+  const catColor = (c: string) => CAT_COLORS[Math.max(0, categories.indexOf(c)) % CAT_COLORS.length];
+
+  const entryRow = (e: Entry) => (
+    <Item
+      key={e.id}
+      onClick={() => openEditor(e)}
+      startContent={
+        e.kind === 'event' ? (
+          <Icon icon={ClockIcon} color="secondary" label="時間の決まった予定" />
+        ) : (
+          <CheckboxInput
+            label={`${e.title}を${e.done ? '未完了' : '完了'}にする`}
+            isLabelHidden
+            value={!!e.done}
+            isDisabled={busy || loading}
+            onChange={() => changeEntry(e, {done: e.done ? 0 : 1})}
+          />
+        )
+      }
+      label={<Text type="body" weight="medium" hasStrikethrough={!!e.done} color={e.done ? 'secondary' : 'primary'}>{e.title}</Text>}
+      description={
+        <HStack gap={1.5} vAlign="center" wrap="wrap">
+          <Token label={e.category} size="sm" color={catColor(e.category)} />
+          <Text type="supporting" color="secondary" hasTabularNumbers>{stamp(e)}</Text>
+          {e.priority === 1 && <Badge variant="red" label="優先" />}
+          {e.notes && <Text type="supporting" color="secondary" maxLines={1}>{e.notes}</Text>}
+        </HStack>
+      }
+      endContent={<Icon icon={ChevronRightIcon} size="sm" color="secondary" />}
+    />
+  );
+
+  function calendarContent() {
+    const first = date.slice(0, 7) + '-01',
+      start = addDays(first, -((new Date(first + 'T12:00:00Z').getUTCDay() + 6) % 7)),
+      days = Array.from({length: 42}, (_, i) => addDays(start, i));
+    const weekStart = addDays(date, -((new Date(date + 'T12:00:00Z').getUTCDay() + 6) % 7));
+    const step = (n: number) => navigate('calendar', calendar === 'month' ? moveMonth(date, n) : addDays(date, 7 * n));
+    return (
+      <VStack gap={4}>
+        <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap">
+          <HStack gap={2} vAlign="center">
+            <IconButton label="前の期間" icon={<Icon icon={ChevronLeftIcon} />} variant="ghost" onClick={() => step(-1)} />
+            <Heading level={2}>{calendar === 'month' ? monthLabel(date) : `${dateLabel(weekStart)}〜`}</Heading>
+            <IconButton label="次の期間" icon={<Icon icon={ChevronRightIcon} />} variant="ghost" onClick={() => step(1)} />
+          </HStack>
+          <SegmentedControl label="表示の単位" value={calendar} onChange={setCalendar}>
+            <SegmentedControlItem value="month" label="月" />
+            <SegmentedControlItem value="week" label="週" />
+          </SegmentedControl>
+        </HStack>
+        {calendar === 'month' ? (
+          <Card padding={2}>
+            <nav className="month-grid" aria-label="月間カレンダー">
+              {['月', '火', '水', '木', '金', '土', '日'].map((d) => (
+                <Text key={d} type="label" color="secondary" justify="center" display="block">{d}</Text>
+              ))}
+              {days.map((d) => {
+                const es = entries.filter((e) => e.date === d);
+                const hasReview = reflections.some((r) => r.date === d);
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    className="calendar-day"
+                    data-selected={d === date || undefined}
+                    data-today={d === today || undefined}
+                    data-outside={d.slice(0, 7) !== date.slice(0, 7) || undefined}
+                    disabled={!validDate(d)}
+                    onClick={() => navigate('calendar', d)}
+                    aria-label={`${dateLabel(d)}、予定${es.length}件${hasReview ? '、振り返りあり' : ''}`}
+                    aria-pressed={d === date}>
+                    <Text type="body" weight="semibold" hasTabularNumbers>{Number(d.slice(8))}</Text>
+                    <VStack gap={0.5} className="calendar-mini">
+                      {es.slice(0, 2).map((e) => (
+                        <Text key={e.id} type="supporting" maxLines={1} hasStrikethrough={!!e.done} color={e.done ? 'secondary' : 'primary'}>
+                          {e.start && e.start + ' '}{e.title}
+                        </Text>
+                      ))}
+                      {es.length > 2 && <Text type="supporting" color="secondary">+{es.length - 2}件</Text>}
+                    </VStack>
+                    <HStack gap={0.5} className="day-dots">
+                      {es.length > 0 && <StatusDot variant="accent" label="予定あり" />}
+                      {hasReview && <StatusDot variant="success" label="振り返りあり" />}
+                    </HStack>
+                  </button>
+                );
+              })}
+            </nav>
+          </Card>
+        ) : (
+          <VStack gap={3}>
+            {Array.from({length: 7}, (_, i) => addDays(weekStart, i))
+              .filter(validDate)
+              .map((d) => {
+                const es = sorted(entries.filter((e) => e.date === d));
+                return (
+                  <Card key={d} padding={3} variant={d === today ? 'blue' : 'default'}>
+                    <VStack gap={2}>
+                      <HStack gap={2} vAlign="center" hAlign="between">
+                        <Button label={dateLabel(d) + (d === today ? '・今日' : '')} variant="ghost" onClick={() => navigate('today', d)} />
+                        <IconButton label={dateLabel(d) + 'に予定を追加'} icon={<Icon icon={PlusIcon} />} variant="ghost" onClick={() => openEditor(undefined, d)} />
+                      </HStack>
+                      {es.length ? <List hasDividers>{es.map(entryRow)}</List> : <Text type="supporting" color="secondary">予定はありません</Text>}
+                    </VStack>
+                  </Card>
+                );
+              })}
+          </VStack>
+        )}
+        <Card padding={4}>
+          <VStack gap={3}>
+            <HStack gap={2} vAlign="center" hAlign="between">
+              <Heading level={3}>{dateLabel(date)}の予定</Heading>
+              <Button label="追加" variant="ghost" icon={<PlusIcon width={16} height={16} />} onClick={() => openEditor()} />
+            </HStack>
+            {dayEntries.length ? (
+              <List hasDividers>{dayEntries.map(entryRow)}</List>
+            ) : (
+              <Text type="supporting" color="secondary">日付を選んで、予定を追加できます。</Text>
+            )}
+          </VStack>
+        </Card>
+      </VStack>
+    );
+  }
+
+  const heading: Record<string, [string, string]> = {
+    chat: ['友だちとチャット', '友だちと、つながろう。'],
+    today: ['今日の予定', '今日を、整えよう。'],
+    school: ['授業と持ち物', '授業も、準備も。'],
+    calendar: ['予定を見渡す', '予定を、見渡そう。'],
+    review: ['一日の振り返り', '一日を、明日につなぐ。'],
+    insights: ['この7日間', '一週間の、足あと。'],
+  };
+  const account = signedIn ? (
+    <HStack gap={2} vAlign="center">
+      <Text type="supporting" color="secondary" className="hide-narrow">{displayName}の手帳</Text>
+      <Button label="ログアウト" variant="ghost" isDisabled={busy} onClick={requestLogout} />
+    </HStack>
+  ) : demo ? (
+    <HStack gap={2} vAlign="center">
+      <Badge variant="yellow" label="操作体験中" />
+      <Button label="ログインして使う" variant="primary" onClick={requestLogin} />
+    </HStack>
+  ) : (
+    <Button label="ログイン" variant="primary" onClick={requestLogin} />
+  );
+
+  const topNav = (
+    <TopNav
+      label="手帳の上部メニュー"
+      heading={
+        <TopNavHeading
+          heading="マイ手帳"
+          superheading="スクールライフ完全攻略"
+          superheadingHref="https://school2026-pro.github.io/sites/"
+          headingHref="./"
+          logo={<IconTile icon={BookOpenIcon} tone="blue" />}
+        />
+      }
+      endContent={account}
+    />
+  );
+
+  const sideNav = active ? (
+    <SideNav
+      footer={
+        <VStack gap={2} padding={3}>
+          <Card variant="muted" padding={3}>
+            <VStack gap={1}>
+              <Text type="body" weight="semibold">自分のための記録。</Text>
+              <Text type="supporting" color="secondary">うまくいかなかった日も、次のヒントになります。</Text>
+            </VStack>
+          </Card>
+          <Link href="https://school2026-pro.github.io/sites/#day" isExternalLink>学校の日課表を見る</Link>
+          <Button label="手帳の記録を書き出す" variant="ghost" size="sm" icon={<ArrowDownTrayIcon width={16} height={16} />} isDisabled={busy} onClick={exportData} />
+        </VStack>
+      }>
+      <SideNavSection title="マイ手帳">
+        {visibleNav.map(([id, label, , icon, solid]) => (
+          <SideNavItem
+            key={id}
+            label={label}
+            icon={icon}
+            selectedIcon={solid}
+            isSelected={view === id}
+            onClick={() => navigate(id)}
+          />
+        ))}
+      </SideNavSection>
+    </SideNav>
+  ) : undefined;
+
+  return (
+    <>
+      {celebrate && (
+        <Unlock
+          onOpen={() => {
+            setCelebrate(false);
+            navigate('chat');
+          }}
+          onClose={() => setCelebrate(false)}
+        />
+      )}
+      <AppShell height="auto" variant="surface" topNav={topNav} sideNav={sideNav} mobileNav={false}>
+        {!active ? (
+          <VStack gap={8} className="frame frame-top">
+            <Grid columns={{minWidth: 320, max: 2}} gap={6} align="center">
+              <VStack gap={4} className="home-hero">
+                <Sparkle className="d-a" />
+                <Sparkle className="d-b" />
+                <Arrow className="d-d" />
+                <HStack gap={2} vAlign="center" wrap="wrap">
+                  <Text type="label" color="accent" weight="semibold">学校生活を、自分のペースで。</Text>
+                  <Sticker tone="yellow" tilt={-5}>📓 自分だけの手帳</Sticker>
+                </HStack>
+                <Heading level={1} type="display-1" textWrap="balance">今日を整える。<br /><Marker>明日につなげる。</Marker></Heading>
+                <Text type="large" color="secondary">時間割も、持ち物も、予定も。ひとつの手帳に。できたことを見つけて、次の一歩を決めよう。</Text>
+                <HStack gap={2} wrap="wrap">
+                  <Button label="メールでログイン・新規登録" variant="primary" size="lg" onClick={requestLogin} endContent={<ArrowRightIcon width={16} height={16} />} />
+                  <Button label="保存せずに操作を試す" size="lg" onClick={startDemo} />
+                </HStack>
+                <Text type="supporting" color="secondary">予定・振り返りはログインした本人の画面にだけ表示されます。</Text>
+              </VStack>
+              <Card padding={6} elevation="med" className="tilt-card">
+                <VStack gap={4}>
+                  <HStack hAlign="between" vAlign="center">
+                    <Text type="supporting" color="secondary">{dateLabel(today)}</Text>
+                    <Badge variant="blue" label="わたしの一日" />
+                  </HStack>
+                  <Heading level={2}>一日を、三つのステップで。</Heading>
+                  <List density="spacious" hasDividers>
+                    {([
+                      ['予定を置く', '授業の後、何をする？', CalendarDaysIcon],
+                      ['できたら、チェック', '小さな達成も、見える形に。', CheckCircleIcon],
+                      ['次の一歩を残す', '気づいたことを、明日の予定へ。', PencilSquareIcon],
+                    ] as const).map(([t, d, ic], i) => (
+                      <Item key={t} startContent={<IconTile icon={ic} tone={(['blue', 'green', 'pink'] as const)[i]} />} label={t} description={d} />
+                    ))}
+                  </List>
+                </VStack>
+              </Card>
+            </Grid>
+            <Grid columns={{minWidth: 240}} gap={3}>
+              {[
+                ['授業と準備を、ひとつに', '毎日の時間割を書いて、持ち物をチェック。週全体も見渡せます。'],
+                ['振り返りを深める', 'できたこと、つまずき、学び、次の一歩を整理。'],
+                ['記録から気づく', '一週間の実績を見て、無理のない計画に調整。'],
+              ].map(([t, d], i) => (
+                <Card key={t} padding={5} height="100%" variant={(['green', 'pink', 'purple'] as const)[i]}>
+                  <VStack gap={2}>
+                    <IconTile icon={[TableCellsIcon, PencilSquareIcon, ChartBarIcon][i]} tone={(['green', 'pink', 'purple'] as const)[i]} onColor />
+                    <Heading level={3}>{t}</Heading>
+                    <Text type="body" color="secondary">{d}</Text>
+                  </VStack>
+                </Card>
+              ))}
+            </Grid>
+          </VStack>
+        ) : (
+          <VStack gap={5} className="frame frame-top">
+            <Card variant={VIEW_TONE[view]} padding={6} className={`page-hero tone-${VIEW_TONE[view]}`}>
+              <Sparkle className="d-sparkle" />
+              <Loop className="d-loop" />
+              <Dots className="d-dots" />
+              <HStack gap={4} vAlign="end" hAlign="between" wrap="wrap">
+                <VStack gap={2}>
+                  <HStack gap={2} vAlign="center" wrap="wrap">
+                    <Text type="label" weight="semibold" className="tone-text">{heading[view][0]}</Text>
+                    <Sticker tone="yellow" tilt={-3}>{VIEW_STICKER[view]}</Sticker>
+                  </HStack>
+                  <Heading level={1} className="secret-tap" onClick={secretTap}>{heading[view][1]}</Heading>
+                  <Squiggle className="d-under tone-text" />
+                  <Text type="body" color="secondary">{pageHints[view]}</Text>
+                </VStack>
+                {view === 'chat' ? (
+                  <Button label="メニューから隠す" isDisabled={busy} onClick={hideChat} />
+                ) : view === 'school' ? (
+                  <Button label="明日の準備へ" isDisabled={busy} onClick={() => navigate('school', addDays(today, 1))} endContent={<ArrowRightIcon width={16} height={16} />} />
+                ) : (
+                  <Button label="予定を追加" variant="primary" icon={<PlusIcon width={16} height={16} />} isDisabled={loading} onClick={() => openEditor()} />
+                )}
+              </HStack>
+            </Card>
+
+            {demo && (
+              <Banner
+                status="warning"
+                title="操作体験モード"
+                description="入力は保存されず、再読込で消えます。"
+                endContent={<Button label="ログインして保存する" size="sm" onClick={requestLogin} />}
+                collapsible={false}
+              />
+            )}
+            {view !== 'chat' && (
+              <HStack gap={2} vAlign="end" wrap="wrap">
+                <DateInput
+                  label="表示する日"
+                  value={date as ISODateString}
+                  min={'2000-01-01' as ISODateString}
+                  max={'2100-12-31' as ISODateString}
+                  isDisabled={busy}
+                  format="date_weekday"
+                  onChange={(v) => {
+                    if (v && validDate(v)) navigate(view, v);
+                  }}
+                />
+                <Button label="今日に戻る" variant="ghost" isDisabled={date === today} onClick={() => navigate(view, today)} />
+                {loading && <Spinner label="読込中" size="sm" />}
+              </HStack>
+            )}
+            {error && (
+              <Banner
+                status="error"
+                title={error}
+                collapsible={false}
+                endContent={
+                  <HStack gap={2}>
+                    <Button label="再読込" size="sm" isDisabled={loading} onClick={load} />
+                    {!signedInRef.current && <Button label="ログインし直す" size="sm" variant="ghost" onClick={requestLogin} />}
+                  </HStack>
+                }
+              />
+            )}
+            {limited && (
+              <Banner status="warning" title="表示件数の上限に達しています" description="古い未完了の予定を整理してください。集計は表示分のみです。" collapsible={false} />
+            )}
+            <Text type="body" role="status" aria-live="polite" className="notice">
+              {notice}
+              {undo && <Button label="元に戻す" size="sm" variant="secondary" isDisabled={busy} onClick={restore} />}
+            </Text>
+
+            {view === 'today' && (
+              <VStack gap={4}>
+                <Card padding={5} elevation="low">
+                  <HStack gap={4} vAlign="center" wrap="wrap">
+                    <StackItem size="fill">
+                      <VStack gap={1}>
+                        <Text type="label" color="secondary">{date === today ? '☀️ 今日' : dateLabel(date)}</Text>
+                        <Heading level={2} type="display-3">{dateLabel(date)}</Heading>
+                        <Text type="body" color="secondary">やることを、できる量から。</Text>
+                      </VStack>
+                    </StackItem>
+                    <VStack gap={2} width={220}>
+                      <HStack gap={1} vAlign="end">
+                        <Text type="display-3" weight="bold" hasTabularNumbers>{doneTasks.length}</Text>
+                        <Text type="body" color="secondary" hasTabularNumbers>/ {dayTasks.length} タスク完了</Text>
+                      </HStack>
+                      <ProgressBar label="選択日のタスク達成" isLabelHidden value={doneTasks.length} max={dayTasks.length || 1} />
+                    </VStack>
+                  </HStack>
+                </Card>
+                <SchoolDay
+                  compact
+                  date={date}
+                  days={schooldays}
+                  demo={demo}
+                  loading={loading}
+                  busy={busy}
+                  onSave={saveSchoolDay}
+                  onDirty={setSchoolDirty}
+                  onBusy={setBusy}
+                  onNavigate={(d) => navigate('school', d)}
+                />
+                <Grid columns={{minWidth: 300, max: 2}} gap={4} className="today-layout">
+                  <Card padding={4} height="100%">
+                    <VStack gap={3}>
+                      <HStack gap={2} vAlign="center" hAlign="between" wrap="wrap">
+                        <Heading level={2}>この日の予定</Heading>
+                        <Selector
+                          label="分類で絞り込み"
+                          isLabelHidden
+                          size="sm"
+                          variant="secondary"
+                          value={filter}
+                          onChange={(v) => setFilter(v ?? 'すべて')}
+                          options={['すべて', ...categories]}
+                        />
+                      </HStack>
+                      {loading ? (
+                        <Center height={120}><Spinner label="予定を読み込んでいます" /></Center>
+                      ) : dayEntries.length ? (
+                        <List hasDividers>{dayEntries.map(entryRow)}</List>
+                      ) : (
+                        <EmptyState
+                          isCompact
+                          icon={<Icon icon={PlusIcon} size="lg" color="secondary" />}
+                          title={filter === 'すべて' ? 'まだ予定はありません' : 'この分類の予定はありません'}
+                          description="今日やることを、一つから。"
+                          actions={<Button label="最初の予定を追加" onClick={() => openEditor()} />}
+                        />
+                      )}
+                    </VStack>
+                  </Card>
+                  <VStack gap={4}>
+                    <Card padding={5} variant="yellow" className="tilt-card">
+                      <VStack gap={2}>
+                        <Text type="label" weight="semibold">🌙 夜のひとこと</Text>
+                        <Heading level={3}>今日、どんな一日だった？</Heading>
+                        <Text type="body" color="secondary">できたことを一つ見つけるだけでも、振り返りになります。</Text>
+                        <HStack><Button label="振り返りを書く" onClick={() => navigate('review')} endContent={<ArrowRightIcon width={16} height={16} />} /></HStack>
+                      </VStack>
+                    </Card>
+                    {overdue.length > 0 && (
+                      <Card padding={4}>
+                        <VStack gap={2}>
+                          <HStack gap={2} vAlign="center">
+                            <Heading level={3}>日付を過ぎたタスク</Heading>
+                            <Badge variant="orange" label={`${overdue.length}件`} />
+                          </HStack>
+                          <Text type="supporting" color="secondary">そのままにせず、予定を整えよう。</Text>
+                          <List hasDividers density="compact">
+                            {overdue.slice(0, 5).map((e) => (
+                              <Item
+                                key={e.id}
+                                label={e.title}
+                                description={dateLabel(e.date)}
+                                onClick={() => openEditor(e)}
+                                endContent={<Button label="今日へ" size="sm" variant="ghost" isDisabled={busy} onClick={() => changeEntry(e, {date: today})} />}
+                              />
+                            ))}
+                          </List>
+                          {overdue.length > 5 && <Text type="supporting" color="secondary">ほか{overdue.length - 5}件。カレンダーで確認できます。</Text>}
+                        </VStack>
+                      </Card>
+                    )}
+                  </VStack>
+                </Grid>
+              </VStack>
+            )}
+
+            {view === 'chat' &&
+              chatOpen &&
+              (signedIn && uid ? (
+                <Chat key={uid} uid={uid} onDraftChange={setChatDirty} onBusy={setBusy} />
+              ) : (
+                <Card padding={6}>
+                  <VStack gap={3}>
+                    <Heading level={2}>友だちとの会話は、ログインしてから。</Heading>
+                    <Text type="body" color="secondary">ユーザー名・8文字のコードから相手を探せます。相手が承認すると会話が始まります。</Text>
+                    <HStack><Button label="ログインしてチャットを使う" variant="primary" onClick={requestLogin} endContent={<ArrowRightIcon width={16} height={16} />} /></HStack>
+                  </VStack>
+                </Card>
+              ))}
+
+            {view === 'calendar' && calendarContent()}
+
+            {view === 'review' && (
+              <Grid columns={{minWidth: 320, max: 2}} gap={4} className="review-layout">
+                <Card padding={5}>
+                  <form onSubmit={saveReview}>
+                    <VStack gap={4}>
+                      <HStack gap={2} vAlign="center" hAlign="between">
+                        <Heading level={2}>{dateLabel(date)}の振り返り</Heading>
+                        <Badge variant={review.version ? 'green' : 'neutral'} label={review.version ? '記録あり' : '新しい記録'} />
+                      </HStack>
+                      {loading ? (
+                        <Center height={160}><Spinner label="振り返りを読み込んでいます" /></Center>
+                      ) : date > today ? (
+                        <Text type="body" color="secondary">振り返りは今日までの日付で書けます。</Text>
+                      ) : (
+                        <>
+                          <Grid columns={{minWidth: 220}} gap={4}>
+                            {(['mood', 'focus'] as const).map((key, i) => (
+                              <VStack key={key} gap={1.5}>
+                                <SegmentedControl
+                                  label={i ? '集中度' : '満足度'}
+                                  value={String(review[key])}
+                                  onChange={(v) => editReview({[key]: Number(v)})}
+                                  layout="fill"
+                                  isDisabled={busy}>
+                                  {[1, 2, 3, 4, 5].map((n) => (
+                                    <SegmentedControlItem key={n} value={String(n)} label={String(n)} />
+                                  ))}
+                                </SegmentedControl>
+                                <Text type="supporting" color="secondary">{i ? '集中できた？' : '一日の満足度は？'}（1：低い　5：高い）</Text>
+                              </VStack>
+                            ))}
+                          </Grid>
+                          <NumberInput
+                            label="学習した時間"
+                            units="分"
+                            min={0}
+                            max={1440}
+                            isIntegerOnly
+                            isRequired
+                            isDisabled={busy}
+                            value={review.minutes}
+                            onChange={(v: number | null) => editReview({minutes: v ?? 0})}
+                          />
+                          {(
+                            [
+                              ['wins', 'できたこと', '小さなことでもOK。何を、どこまでできた？'],
+                              ['obstacles', 'つまずいたこと', 'いつ・何が気になった？責めずに、状況を書こう。'],
+                              ['learned', 'そこから気づいたこと', 'うまくいった条件や、次に変えられそうなことは？'],
+                              ['next_action', '次の一歩', '例：夕食後、英単語を5個だけ確認する'],
+                            ] as const
+                          ).map(([key, title, placeholder], i) => (
+                            <TextArea
+                              key={key}
+                              label={`0${i + 1}　${title}`}
+                              maxLength={key === 'next_action' ? 500 : 4000}
+                              rows={key === 'next_action' ? 2 : 3}
+                              placeholder={placeholder}
+                              isDisabled={busy}
+                              value={review[key]}
+                              onChange={(v) => editReview({[key]: v})}
+                            />
+                          ))}
+                          <Divider />
+                          <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap">
+                            <Text type="supporting" color="secondary" role="status">{reviewStatus || '自動保存ではありません'}</Text>
+                            <Button type="submit" variant="primary" label="振り返りを保存" isLoading={busy} isDisabled={loading} />
+                          </HStack>
+                        </>
+                      )}
+                    </VStack>
+                  </form>
+                </Card>
+                <VStack gap={4}>
+                  <Card padding={5} variant="yellow" className="tilt-card">
+                    <VStack gap={2}>
+                      <Text type="label" weight="semibold">✨ ふり返る → 次の予定</Text>
+                      <Heading level={3}>気づきを、行動に。</Heading>
+                      <Text type="body" color="secondary">「次の一歩」を明日のタスクにして、無理なく試してみよう。</Text>
+                      <HStack>
+                        <Button
+                          label="次の一歩を翌日の予定へ"
+                          endContent={<ArrowRightIcon width={16} height={16} />}
+                          isDisabled={!review.next_action.trim() || dirty || date > today || busy}
+                          onClick={() => {
+                            const next = addDays(date, 1);
+                            const title = review.next_action.trim().slice(0, 120);
+                            if (entries.some((e) => e.kind === 'task' && e.date === next && e.title === title)) {
+                              message('同じ日付・タイトルのタスクが既にあります。');
+                              return;
+                            }
+                            openEditor(undefined, next, title, review.next_action.trim().length > 120 ? review.next_action.trim() : '');
+                          }}
+                        />
+                      </HStack>
+                      {dirty && <Text type="supporting" color="secondary">まず振り返りを保存してください。</Text>}
+                    </VStack>
+                  </Card>
+                  <Card padding={4}>
+                    <VStack gap={2}>
+                      <Heading level={3}>予定と、できたことを見比べる</Heading>
+                      <Text type="body">{dayTasks.length}件のタスクのうち、{doneTasks.length}件を完了。</Text>
+                      {dayTasks.length ? (
+                        <List density="compact">
+                          {dayTasks.slice(0, 6).map((e) => (
+                            <Item key={e.id} startContent={<Icon icon={e.done ? CheckCircleSolid : CheckCircleIcon} color={e.done ? 'success' : 'secondary'} />} label={e.title} />
+                          ))}
+                        </List>
+                      ) : (
+                        <Text type="supporting" color="secondary">まだタスクを登録していない日も、振り返りを書けます。</Text>
+                      )}
+                      <Text type="supporting" color="secondary">残った予定は、今日の量や始めるタイミングが合っていたか考えるヒントに。</Text>
+                    </VStack>
+                  </Card>
+                  <Card padding={4} variant="muted">
+                    <VStack gap={2}>
+                      <Heading level={3}>書くときのヒント</Heading>
+                      <Text type="body">「頑張った」で終わらせず、<Text type="inherit" weight="semibold">何を・いつ・どれくらい</Text>を入れると、あとから役立ちます。</Text>
+                      <Text type="body">次の行動は、一度に一つ。「いつ始めるか」まで決めるのがおすすめ。</Text>
+                      <Text type="supporting" color="secondary">記録に基づく集計と書くためのガイドです。生成AIによる文章評価ではありません。</Text>
+                    </VStack>
+                  </Card>
+                </VStack>
+              </Grid>
+            )}
+
+            {view === 'insights' && (
+              <VStack gap={4}>
+                <Text type="body" color="secondary">{dateLabel(addDays(date, -6))}〜{dateLabel(date)}。保存した予定と振り返りから集計しています。</Text>
+                <Grid columns={{minWidth: 200}} gap={3}>
+                  {([
+                    ['タスクの完了', stats.done, ` / ${stats.tasks}件`],
+                    ['記録した学習時間', stats.minutes, ' 分'],
+                    ['振り返りを書いた日', stats.days, ' / 7日'],
+                  ] as const).map(([t, v, u]) => (
+                    <Card key={t} padding={4}>
+                      <VStack gap={1}>
+                        <Text type="label" color="secondary">{t}</Text>
+                        <HStack gap={1} vAlign="end">
+                          <Text type="display-3" weight="bold" hasTabularNumbers>{v}</Text>
+                          <Text type="body" color="secondary">{u}</Text>
+                        </HStack>
+                      </VStack>
+                    </Card>
+                  ))}
+                </Grid>
+                <Card padding={5}>
+                  <VStack gap={2}>
+                    <Heading level={2}>記録から見えること</Heading>
+                    <List listStyle="disc" density="compact">
+                      {stats.messages.map((m) => <Item key={m} label={m} labelLines={4} />)}
+                    </List>
+                    <Text type="supporting" color="secondary">保存された記録を使ったルールに基づく集計です。記録のない日や未登録の活動は含みません。</Text>
+                  </VStack>
+                </Card>
+                <Card padding={5}>
+                  <VStack gap={3}>
+                    <Heading level={2}>一日ずつ、記録を見よう。</Heading>
+                    <Text type="supporting" color="secondary">学習時間は自己記録です。『未記録』と0分を区別しています。</Text>
+                    <nav className="week-bars" aria-label="7日間の学習時間">
+                      {Array.from({length: 7}, (_, i) => addDays(date, i - 6)).map((d) => {
+                        const r = reflections.find((x) => x.date === d),
+                          max = Math.max(60, ...reflections.filter((x) => x.date >= addDays(date, -6) && x.date <= date).map((x) => x.minutes));
+                        return (
+                          <button
+                            key={d}
+                            type="button"
+                            onClick={() => navigate('review', d)}
+                            aria-label={`${dateLabel(d)}、${r ? r.minutes + '分、満足度' + r.mood + '、集中度' + r.focus : '未記録'}`}>
+                            <Text type="supporting" color={r ? 'primary' : 'secondary'} hasTabularNumbers>{r ? r.minutes + '分' : '未記録'}</Text>
+                            <i style={{height: `${r ? Math.max(3, (r.minutes / max) * 100) : 3}%`}} data-unrecorded={!r || undefined} />
+                            <Text type="supporting" color="secondary" hasTabularNumbers>{Number(d.slice(5, 7))}/{Number(d.slice(8))}</Text>
+                          </button>
+                        );
+                      })}
+                    </nav>
+                  </VStack>
+                </Card>
+                <Card padding={4}>
+                  <VStack gap={2}>
+                    <Heading level={2}>振り返りの履歴</Heading>
+                    {reflections.length ? (
+                      <List hasDividers>
+                        {[...reflections]
+                          .sort((a, b) => b.date.localeCompare(a.date))
+                          .map((r) => (
+                            <Item
+                              key={r.date}
+                              label={r.wins || '振り返りを記録しました'}
+                              description={dateLabel(r.date)}
+                              onClick={() => navigate('review', r.date)}
+                              endContent={<Icon icon={ChevronRightIcon} size="sm" color="secondary" />}
+                            />
+                          ))}
+                      </List>
+                    ) : (
+                      <Text type="supporting" color="secondary">最初の振り返りから、記録がつながります。</Text>
+                    )}
+                  </VStack>
+                </Card>
+              </VStack>
+            )}
+
+            {view === 'school' && (
+              <SchoolDay
+                key={date}
+                date={date}
+                days={schooldays}
+                demo={demo}
+                loading={loading}
+                busy={busy}
+                onSave={saveSchoolDay}
+                onDirty={setSchoolDirty}
+                onBusy={setBusy}
+                onNavigate={(d) => navigate('school', d)}
+              />
+            )}
+
+            <Divider />
+            <VStack gap={1}>
+              <HStack>
+                <Button label="手帳の記録を書き出す" variant="ghost" size="sm" icon={<ArrowDownTrayIcon width={16} height={16} />} isDisabled={busy || loading} onClick={exportData} />
+              </HStack>
+              <Text type="supporting" color="secondary">
+                {demo ? '操作体験中はデータを保存しません。' : '自分だけの手帳。記録はログイン中のアカウントに保存されます。'}学校公式サービスではありません。
+              </Text>
+              <Link href="https://school2026-pro.github.io/sites/" isExternalLink>学校案内へ戻る</Link>
+            </VStack>
+          </VStack>
+        )}
+      </AppShell>
+
+      {active && (
+        <nav className="tabbar" aria-label="手帳メニュー" style={{gridTemplateColumns: `repeat(${visibleNav.length}, 1fr)`}}>
+          {visibleNav.map(([id, , short, icon, solid]) => (
+            <button key={id} type="button" className="tabbar-link" aria-current={view === id ? 'page' : undefined} onClick={() => navigate(id)}>
+              <Icon icon={view === id ? solid : icon} size="md" color={view === id ? 'accent' : 'secondary'} />
+              <span>{short}</span>
+            </button>
+          ))}
+        </nav>
+      )}
+
+      <Dialog isOpen={!!editor} onOpenChange={(open) => !open && closeEditor()} width={520} purpose="form" maxHeight="92dvh">
+        {editor && (
+          <form onSubmit={saveEntry} noValidate>
+            <VStack gap={4}>
+              <DialogHeader title={editor.id ? '予定を編集' : '新しい予定'} subtitle="予定をつくる" onOpenChange={() => closeEditor()} />
+              <SegmentedControl label="予定の種類" value={editor.kind} onChange={(v) => setEditor({...editor, kind: v as Entry['kind']})} layout="fill" isDisabled={busy}>
+                <SegmentedControlItem value="task" label="やること" />
+                <SegmentedControlItem value="event" label="時間の決まった予定" />
+              </SegmentedControl>
+              <TextInput
+                label="タイトル"
+                hasAutoFocus
+                isRequired
+                isDisabled={busy}
+                placeholder="例：数学のワークを2ページ"
+                value={editor.title}
+                onChange={(v) => setEditor({...editor, title: v.slice(0, 120)})}
+              />
+              <DateInput
+                label="日付"
+                isRequired
+                isDisabled={busy}
+                format="date_weekday"
+                value={editor.date as ISODateString}
+                min={'2000-01-01' as ISODateString}
+                max={'2100-12-31' as ISODateString}
+                onChange={(v) => setEditor({...editor, date: v ?? editor.date})}
+              />
+              <Grid columns={2} gap={3}>
+                <TimeInput
+                  label="開始"
+                  description="空欄なら時刻なし"
+                  hasClear
+                  hourFormat="24h"
+                  isDisabled={busy}
+                  value={(editor.start || undefined) as ISOTimeString | undefined}
+                  onChange={(v) => setEditor({...editor, start: v ? v.slice(0, 5) : null, ...(!v ? {end: null} : {})})}
+                />
+                <TimeInput
+                  label="終了"
+                  description={editor.kind === 'event' && editor.start ? '必須' : '任意'}
+                  hasClear
+                  hourFormat="24h"
+                  isDisabled={busy || !editor.start}
+                  value={(editor.end || undefined) as ISOTimeString | undefined}
+                  onChange={(v) => setEditor({...editor, end: v ? v.slice(0, 5) : null})}
+                />
+              </Grid>
+              <Text type="supporting" color="secondary">同じ日の予定を登録できます。日をまたぐ予定は日ごとに分けてください。</Text>
+              <Grid columns={2} gap={3}>
+                <Selector
+                  label="分類"
+                  isDisabled={busy}
+                  value={editor.category}
+                  onChange={(v) => setEditor({...editor, category: v ?? editor.category})}
+                  options={categories}
+                />
+                <Selector
+                  label="優先度"
+                  isDisabled={busy}
+                  value={String(editor.priority)}
+                  onChange={(v) => setEditor({...editor, priority: Number(v ?? 2)})}
+                  options={[
+                    {value: '1', label: '優先してやる'},
+                    {value: '2', label: 'ふつう'},
+                    {value: '3', label: '余裕があれば'},
+                  ]}
+                />
+              </Grid>
+              <TextArea
+                label="メモ"
+                rows={3}
+                maxLength={4000}
+                isDisabled={busy}
+                value={editor.notes}
+                onChange={(v) => setEditor({...editor, notes: v})}
+                placeholder="場所・持ち物・やる範囲など"
+              />
+              {conflicts.length > 0 && (
+                <Banner
+                  status="warning"
+                  title={`時間が重なっています：${conflicts.map((e) => e.title).join('、')}`}
+                  description="このまま登録することもできます。時刻なしの予定は重複判定の対象外です。"
+                  collapsible={false}
+                />
+              )}
+              {editorError && <Banner status="error" title={editorError} collapsible={false} />}
+              <HStack gap={2} vAlign="center" hAlign="between">
+                {editor.id ? <Button label="削除" variant="destructive" isDisabled={busy} onClick={deleteEntry} /> : <VStack />}
+                <Button type="submit" variant="primary" label="予定を保存" isLoading={busy} />
+              </HStack>
+            </VStack>
+          </form>
+        )}
+      </Dialog>
+    </>
+  );
 }

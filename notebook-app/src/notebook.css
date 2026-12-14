@@ -1,0 +1,194 @@
+/*
+ * マイ手帳：Astryx の部品だけでは表せない最小限のスタイル（色・余白はトークンを使う）。
+ */
+@layer app {
+  body { background: var(--color-background-body); }
+  .frame { width: 100%; max-width: 1120px; margin-inline: auto; padding-inline: var(--spacing-4); }
+  .frame-top { padding-block: var(--spacing-6) var(--spacing-10); }
+  .notice:empty { display: none; }
+  .notice { display: flex; align-items: center; gap: var(--spacing-2); flex-wrap: wrap; }
+  .mobile-only { display: none; }
+
+  /* 隠しコマンド（見出しの連続タップ）でダブルタップ拡大や文字選択が起きないようにする */
+  .secret-tap { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+  /* ===== 遊び心のある見た目（トーン・落書き・マーカー・シール） ===== */
+  .tone-blue { --tone-bg: var(--color-background-blue); --tone-fg: var(--color-icon-blue); --tone-line: var(--color-border-blue); }
+  .tone-green { --tone-bg: var(--color-background-green); --tone-fg: var(--color-icon-green); --tone-line: var(--color-border-green); }
+  .tone-orange { --tone-bg: var(--color-background-orange); --tone-fg: var(--color-icon-orange); --tone-line: var(--color-border-orange); }
+  .tone-purple { --tone-bg: var(--color-background-purple); --tone-fg: var(--color-icon-purple); --tone-line: var(--color-border-purple); }
+  .tone-pink { --tone-bg: var(--color-background-pink); --tone-fg: var(--color-icon-pink); --tone-line: var(--color-border-pink); }
+  .tone-teal { --tone-bg: var(--color-background-teal); --tone-fg: var(--color-icon-teal); --tone-line: var(--color-border-teal); }
+  .tone-cyan { --tone-bg: var(--color-background-cyan); --tone-fg: var(--color-icon-cyan); --tone-line: var(--color-border-cyan); }
+  .tone-yellow { --tone-bg: var(--color-background-yellow); --tone-fg: var(--color-icon-yellow); --tone-line: var(--color-border-yellow); }
+  .tone-red { --tone-bg: var(--color-background-red); --tone-fg: var(--color-icon-red); --tone-line: var(--color-border-red); }
+  .tone-text { color: var(--tone-fg) !important; }
+
+  .doodle { position: absolute; pointer-events: none; color: var(--tone-fg, var(--color-accent)); }
+  .marker {
+    color: inherit; padding: 0 .08em; border-radius: .2em;
+    background: linear-gradient(104deg, transparent .4em, var(--color-background-yellow) .4em, var(--color-background-yellow) calc(100% - .2em), transparent calc(100% - .2em));
+    background-size: 100% 42%; background-position: 0 88%; background-repeat: no-repeat;
+    -webkit-box-decoration-break: clone; box-decoration-break: clone;
+  }
+  .sticker {
+    display: inline-flex; align-items: center; gap: .3em; padding: .3em .75em; border-radius: 999px;
+    font-size: var(--text-supporting-size, 13px); font-weight: 700; white-space: nowrap;
+    background: var(--tone-bg); color: var(--tone-fg); border: 1.5px dashed var(--tone-line);
+    transform: rotate(var(--tilt, -4deg)); box-shadow: 0 2px 0 var(--tone-line);
+  }
+
+  /* ページ見出しの色帯 */
+  .page-hero { position: relative; overflow: hidden; isolation: isolate; }
+  .page-hero > :not(.doodle) { position: relative; z-index: 1; }
+  .page-hero > .doodle { z-index: 0; }
+  .page-hero .d-sparkle { width: 34px; top: 18px; right: 22%; opacity: .9; animation: twinkle 3.2s ease-in-out infinite; }
+  .page-hero .d-loop { width: 150px; right: -36px; bottom: -48px; opacity: .55; }
+  .page-hero .d-dots { width: 56px; right: 26px; top: 22px; opacity: .35; }
+  .page-hero .d-under { position: static; width: 110px; height: 18px; margin-top: calc(var(--spacing-1) * -1); }
+
+  /* ホームのはじめに */
+  .home-hero { position: relative; isolation: isolate; padding-block: var(--spacing-6) var(--spacing-4); }
+  .home-hero::before {
+    content: ""; position: absolute; inset: -40px -24px -10px; z-index: -1; border-radius: 0 0 40px 40px;
+    background-image: radial-gradient(color-mix(in srgb, var(--color-accent) 22%, transparent) 1.2px, transparent 1.4px);
+    background-size: 20px 20px;
+    mask-image: radial-gradient(ellipse 70% 80% at 60% 40%, #000 30%, transparent 75%);
+  }
+  .home-hero .d-a { width: 42px; color: var(--color-icon-yellow); top: 8px; left: min(64%, 600px); animation: twinkle 3s ease-in-out infinite; }
+  .home-hero .d-b { width: 22px; color: var(--color-icon-pink); top: 70px; left: min(70%, 660px); animation: twinkle 2.4s .6s ease-in-out infinite; }
+  .home-hero .d-c { width: 170px; color: var(--color-icon-green); right: 2%; top: 30px; opacity: .55; animation: float 6s ease-in-out infinite; }
+  .home-hero .d-d { width: 90px; color: var(--color-icon-orange); right: 12%; bottom: -6px; opacity: .8; }
+  .home-hero .d-e { width: 64px; color: var(--color-icon-purple); right: 26%; top: 150px; opacity: .3; }
+
+  /* 色つきのアイコン置き */
+  .icon-tile {
+    display: inline-grid; place-items: center; flex: none; width: 46px; height: 46px; border-radius: 14px;
+    background: var(--tone-bg); color: var(--tone-fg); transform: rotate(-4deg);
+    transition: transform var(--duration-medium, .3s) var(--ease-entrance, cubic-bezier(.3,1.6,.5,1));
+  }
+  .icon-tile.on-color { background: var(--color-background-surface); box-shadow: 0 2px 0 var(--tone-line); }
+  .icon-tile.is-big { width: 58px; height: 58px; border-radius: 18px; }
+
+  /* 押せるカードは、ふわっと持ち上がる */
+  .lift { display: block; height: 100%; transition: transform var(--duration-medium, .3s) var(--ease-entrance, cubic-bezier(.3,1.6,.5,1)); }
+  .lift:hover { transform: translateY(-3px) rotate(-.4deg); }
+  .lift:hover .icon-tile { transform: rotate(6deg) scale(1.08); }
+  .lift:nth-child(even):hover { transform: translateY(-3px) rotate(.4deg); }
+
+  .section-squiggle { position: static; width: 96px; height: 16px; }
+
+  /* 足元の波線 */
+  .wave { display: block; width: 100%; height: 28px; color: var(--color-background-muted, #eef0f7); margin-bottom: -1px; }
+
+  @keyframes twinkle { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(.7) rotate(20deg); } }
+  @keyframes float { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-8px) rotate(4deg); } }
+  @media (prefers-reduced-motion: reduce) {
+    .doodle, .lift, .icon-tile { animation: none !important; transition: none !important; }
+  }
+  @media (max-width: 767px) {
+    .home-hero .d-c, .home-hero .d-d, .home-hero .d-e { display: none; }
+    .page-hero .d-loop { width: 110px; right: -30px; bottom: -40px; }
+    .home-hero .d-a { left: auto; right: 6%; top: -6px; }
+    .home-hero .d-b { left: auto; right: 18%; top: 34px; }
+    .page-hero .d-sparkle { right: 18px; top: 14px; }
+    .page-hero .d-dots { display: none; }
+  }
+
+
+  .tilt-card { transform: rotate(-1deg); }
+  .tilt-card:hover { transform: rotate(0); transition: transform var(--duration-medium, .3s) var(--ease-entrance, ease); }
+  .home-hero { position: relative; }
+  @media (prefers-reduced-motion: reduce) { .tilt-card { transform: none; } }
+
+  /* 月のカレンダー */
+  .month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--spacing-1); }
+  .calendar-day {
+    display: flex; flex-direction: column; align-items: flex-start; gap: var(--spacing-1);
+    min-height: 92px; padding: var(--spacing-2); text-align: start; cursor: pointer; overflow: hidden;
+    background: var(--color-background-surface); border: 1px solid var(--color-border); border-radius: var(--radius-element);
+    font: inherit; color: inherit;
+  }
+  .calendar-day:hover { border-color: var(--color-accent); }
+  .calendar-day:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+  .calendar-day[data-outside] { opacity: .45; }
+  .calendar-day[data-today] { background: var(--color-accent-muted); }
+  .calendar-day[data-selected] { border: 2px solid var(--color-accent); }
+  .calendar-mini { width: 100%; min-width: 0; }
+  .day-dots { margin-top: auto; }
+
+  /* 7日間の学習時間 */
+  .week-bars { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--spacing-2); height: 200px; }
+  .week-bars button {
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: var(--spacing-1);
+    background: none; border: 0; border-radius: var(--radius-element); padding: var(--spacing-1); cursor: pointer; font: inherit;
+  }
+  .week-bars button:hover { background: var(--color-background-muted); }
+  .week-bars i { display: block; width: 70%; min-height: 3px; max-height: 70%; border-radius: var(--radius-inner) var(--radius-inner) 0 0; background: var(--color-accent); }
+  .week-bars i[data-unrecorded] { background: var(--color-border); }
+
+  /* 時間割の保存バーは画面下に寄せる */
+  .school-save-bar { position: sticky; bottom: var(--spacing-3); z-index: 5; }
+
+  /* スマホ用の下タブ */
+  .tabbar { display: none; }
+  @media (max-width: 767px) {
+    .hide-narrow { display: none; }
+    .mobile-only { display: inline-flex; }
+    .frame-top { padding-block: var(--spacing-5) var(--spacing-8); }
+    body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+    .tabbar {
+      display: grid; position: fixed; inset: auto 0 0 0; z-index: 50; padding-bottom: env(safe-area-inset-bottom);
+      background: color-mix(in srgb, var(--color-background-surface) 92%, transparent);
+      backdrop-filter: blur(12px); border-top: 1px solid var(--color-border);
+    }
+    .tabbar-link {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 60px;
+      background: none; border: 0; font: inherit; font-size: 11px; font-weight: 600; color: var(--color-text-secondary); cursor: pointer;
+    }
+    .tabbar-link[aria-current="page"] { color: var(--color-text-accent); }
+    .tabbar-link:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -4px; }
+    .school-save-bar { bottom: calc(68px + env(safe-area-inset-bottom)); }
+    .calendar-day { min-height: 56px; padding: var(--spacing-1); }
+    .calendar-mini { display: none; }
+  }
+
+  /* 印刷：時間割と持ち物だけ */
+  @media print {
+    .tabbar, .school-save-bar, nav[aria-label="手帳の上部メニュー"], button { display: none !important; }
+  }
+
+  /* ---------- 隠しコマンド成功の演出（Unlock.tsx） ---------- */
+  .unlock-overlay {
+    position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: var(--spacing-5);
+    background: color-mix(in srgb, var(--color-background-inverse, #0e1118) 60%, transparent);
+    backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+    animation: unlock-fade .25s ease-out; overflow: hidden;
+  }
+  .unlock-card {
+    position: relative; z-index: 1; width: min(420px, 100%); padding: var(--spacing-8) var(--spacing-6) var(--spacing-6);
+    border-radius: var(--radius-container); background: var(--color-background-surface);
+    box-shadow: 0 24px 80px rgb(0 0 0 / .3); text-align: center;
+    animation: unlock-pop .55s cubic-bezier(.2, 1.6, .4, 1) .1s both;
+  }
+  .unlock-lock {
+    width: 84px; height: 84px; margin: -82px auto var(--spacing-2); padding: 14px; border-radius: 50%;
+    background: var(--color-accent); fill: none; stroke: var(--color-on-accent, #fff); stroke-width: 4;
+    stroke-linecap: round; stroke-linejoin: round; box-shadow: 0 10px 30px color-mix(in srgb, var(--color-accent) 45%, transparent);
+  }
+  .unlock-lock rect { fill: color-mix(in srgb, var(--color-on-accent, #fff) 22%, transparent); }
+  .unlock-lock circle { fill: var(--color-on-accent, #fff); stroke: none; }
+  .unlock-shackle { transform-origin: 44px 30px; animation: unlock-open .5s ease-in-out .6s both; }
+  .unlock-mark { background: linear-gradient(transparent 58%, var(--color-accent-muted) 58%); color: inherit; }
+  .unlock-confetti { position: absolute; inset: 0; pointer-events: none; }
+  .unlock-confetti i { position: absolute; top: -20px; height: 14px; border-radius: 2px; animation: unlock-fall linear both; }
+  @keyframes unlock-fade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes unlock-pop { from { transform: scale(.6) translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes unlock-open { 0% { transform: none; } 60% { transform: translateY(-7px); } 100% { transform: translateY(-7px) rotate(28deg); } }
+  @keyframes unlock-fall { 0% { transform: translateY(0) rotate(0); opacity: 1; } 100% { transform: translateY(110vh) rotate(540deg); opacity: .9; } }
+  @media (prefers-reduced-motion: reduce) {
+    .unlock-overlay, .unlock-card, .unlock-confetti i { animation: none !important; }
+    .unlock-shackle { animation: none; transform: translateY(-7px) rotate(28deg); }
+    .unlock-confetti { display: none; }
+  }
+}
