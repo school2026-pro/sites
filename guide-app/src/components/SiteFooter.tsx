@@ -10,7 +10,7 @@ import {Wave, Sparkle, Pencil, Star, Heart, Book, PaperPlane, Smiley, Note} from
 const PARADE = [[Pencil, 'orange'], [Book, 'blue'], [Star, 'yellow'], [Heart, 'pink'], [PaperPlane, 'teal'], [Smiley, 'green']] as const;
 
 const GROUPS: [string, [string, string][]][] = [
-  ['知る', [['先生図鑑・ランキング', '#teachers'], ['学校生活の本音', '#voices'], ['学校の一日', '#day'], ['校内マップ', '#day/map']]],
+  ['知る', [['先生図鑑・ランキング', '#teachers'], ['学校生活の本音', '#voices'], ['まなびやナビ（時間割）', '#day'], ['まなびやナビ（校内マップ）', '#day/map']]],
   ['探す', [['部活動ガイド', '#clubs'], ['部活診断', '#clubs/quiz'], ['委員会ガイド', '#committees'], ['気になるリスト', '#saved']]],
   ['使う', [['マイ手帳', 'notebook/'], ['このサイトについて', '#about']]],
 ];
