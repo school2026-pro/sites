@@ -2,6 +2,11 @@ import '@astryxdesign/core/reset.css';
 import '@astryxdesign/core/astryx.css';
 import '@astryxdesign/theme-neutral/fonts.css';
 import './notebook.css';
+import './playful.css';
+import {startPlayful} from './playful';
+
+document.body.classList.add('notebook-paper');
+startPlayful();
 
 import {useEffect, useMemo, useState, type FormEvent} from 'react';
 import {createRoot} from 'react-dom/client';

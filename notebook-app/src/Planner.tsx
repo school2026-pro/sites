@@ -47,7 +47,20 @@ import {
   CheckCircleIcon as CheckCircleSolid,
 } from '@heroicons/react/24/solid';
 
-import {Sparkle, Squiggle, Loop, Dots, Arrow, Marker, Sticker} from './Doodles';
+import type {ComponentType as DoodleType} from 'react';
+import {Sparkle, Squiggle, Loop, Dots, Arrow, Marker, Sticker, Note, Cloud, Heart, Star, Pencil, Notes, Smiley, Sun, Check, Bubble, Spiral, Book, Flower} from './Doodles';
+import {Rough, ScrollPencil} from './Playful';
+
+type D = DoodleType<{className?: string; speed?: number}>;
+/** 画面の色ごとに、ちがう落書きを散らす */
+const EXTRA: Record<string, [D, D, D]> = {
+  blue: [Sun, Pencil, Star],
+  green: [Book, Check, Notes],
+  teal: [Cloud, Star, Pencil],
+  pink: [Heart, Flower, Smiley],
+  purple: [Star, Spiral, Check],
+  orange: [Bubble, Heart, Star],
+};
 import {IconTile} from './IconTile';
 
 type HeroIcon = ComponentType<SVGProps<SVGSVGElement>>;
@@ -776,14 +789,18 @@ export default function Planner({
           onClose={() => setCelebrate(false)}
         />
       )}
+      <ScrollPencil />
       <AppShell height="auto" variant="surface" topNav={topNav} sideNav={sideNav} mobileNav={false}>
         {!active ? (
           <VStack gap={8} className="frame frame-top">
             <Grid columns={{minWidth: 320, max: 2}} gap={6} align="center">
               <VStack gap={4} className="home-hero">
-                <Sparkle className="d-a" />
-                <Sparkle className="d-b" />
+                <Sparkle className="d-a" speed={-0.08} />
+                <Sparkle className="d-b" speed={0.12} />
                 <Arrow className="d-d" />
+                <Cloud className="d-f" speed={-0.2} />
+                <Heart className="d-h" speed={0.1} />
+                <Star className="d-j" speed={-0.15} />
                 <HStack gap={2} vAlign="center" wrap="wrap">
                   <Text type="label" color="accent" weight="semibold">学校生活を、自分のペースで。</Text>
                   <Sticker tone="yellow" tilt={-5}>📓 自分だけの手帳</Sticker>
@@ -794,15 +811,18 @@ export default function Planner({
                   <Button label="メールでログイン・新規登録" variant="primary" size="lg" onClick={requestLogin} endContent={<ArrowRightIcon width={16} height={16} />} />
                   <Button label="保存せずに操作を試す" size="lg" onClick={startDemo} />
                 </HStack>
+                <Note className="n-demo" tone="orange" arrow="none" tilt={-3}>↑ ログインしなくても試せるよ</Note>
                 <Text type="supporting" color="secondary">予定・振り返りはログインした本人の画面にだけ表示されます。</Text>
               </VStack>
+              <span className="taped tape-blue">
+              <Pencil className="d-pencil" speed={0.1} />
               <Card padding={6} elevation="med" className="tilt-card">
                 <VStack gap={4}>
                   <HStack hAlign="between" vAlign="center">
                     <Text type="supporting" color="secondary">{dateLabel(today)}</Text>
                     <Badge variant="blue" label="わたしの一日" />
                   </HStack>
-                  <Heading level={2}>一日を、三つのステップで。</Heading>
+                  <Heading level={2}>一日を、<Rough type="circle" tone="blue">三つ</Rough>のステップで。</Heading>
                   <List density="spacious" hasDividers>
                     {([
                       ['予定を置く', '授業の後、何をする？', CalendarDaysIcon],
@@ -814,6 +834,7 @@ export default function Planner({
                   </List>
                 </VStack>
               </Card>
+              </span>
             </Grid>
             <Grid columns={{minWidth: 240}} gap={3}>
               {[
@@ -821,22 +842,25 @@ export default function Planner({
                 ['振り返りを深める', 'できたこと、つまずき、学び、次の一歩を整理。'],
                 ['記録から気づく', '一週間の実績を見て、無理のない計画に調整。'],
               ].map(([t, d], i) => (
-                <Card key={t} padding={5} height="100%" variant={(['green', 'pink', 'purple'] as const)[i]}>
+                <span className="lift" key={t}>
+                <Card padding={5} height="100%" variant={(['green', 'pink', 'purple'] as const)[i]}>
                   <VStack gap={2}>
                     <IconTile icon={[TableCellsIcon, PencilSquareIcon, ChartBarIcon][i]} tone={(['green', 'pink', 'purple'] as const)[i]} onColor />
                     <Heading level={3}>{t}</Heading>
                     <Text type="body" color="secondary">{d}</Text>
                   </VStack>
                 </Card>
+                </span>
               ))}
             </Grid>
           </VStack>
         ) : (
           <VStack gap={5} className="frame frame-top">
-            <Card variant={VIEW_TONE[view]} padding={6} className={`page-hero tone-${VIEW_TONE[view]}`}>
-              <Sparkle className="d-sparkle" />
-              <Loop className="d-loop" />
-              <Dots className="d-dots" />
+            <Card variant={VIEW_TONE[view]} padding={6} className={`page-hero reveal tone-${VIEW_TONE[view]}`}>
+              <Sparkle className="d-sparkle" speed={-0.1} />
+              <Loop className="d-loop" speed={0.12} />
+              <Dots className="d-dots" speed={-0.06} />
+              {(() => { const [X1, X2, X3] = EXTRA[VIEW_TONE[view]] ?? EXTRA.blue; return <><X1 key={`a${view}`} className="d-x1" speed={0.08} /><X2 key={`b${view}`} className="d-x2" speed={-0.14} /><X3 key={`c${view}`} className="d-x3" speed={0.18} /></>; })()}
               <HStack gap={4} vAlign="end" hAlign="between" wrap="wrap">
                 <VStack gap={2}>
                   <HStack gap={2} vAlign="center" wrap="wrap">
@@ -967,14 +991,14 @@ export default function Planner({
                     </VStack>
                   </Card>
                   <VStack gap={4}>
-                    <Card padding={5} variant="yellow" className="tilt-card">
+                    <span className="taped tape-pink tape-left"><Card padding={5} variant="yellow" className="tilt-card">
                       <VStack gap={2}>
                         <Text type="label" weight="semibold">🌙 夜のひとこと</Text>
                         <Heading level={3}>今日、どんな一日だった？</Heading>
                         <Text type="body" color="secondary">できたことを一つ見つけるだけでも、振り返りになります。</Text>
                         <HStack><Button label="振り返りを書く" onClick={() => navigate('review')} endContent={<ArrowRightIcon width={16} height={16} />} /></HStack>
                       </VStack>
-                    </Card>
+                    </Card></span>
                     {overdue.length > 0 && (
                       <Card padding={4}>
                         <VStack gap={2}>
@@ -1092,7 +1116,7 @@ export default function Planner({
                   </form>
                 </Card>
                 <VStack gap={4}>
-                  <Card padding={5} variant="yellow" className="tilt-card">
+                  <span className="taped tape-pink tape-left"><Card padding={5} variant="yellow" className="tilt-card">
                     <VStack gap={2}>
                       <Text type="label" weight="semibold">✨ ふり返る → 次の予定</Text>
                       <Heading level={3}>気づきを、行動に。</Heading>
@@ -1115,7 +1139,7 @@ export default function Planner({
                       </HStack>
                       {dirty && <Text type="supporting" color="secondary">まず振り返りを保存してください。</Text>}
                     </VStack>
-                  </Card>
+                  </Card></span>
                   <Card padding={4}>
                     <VStack gap={2}>
                       <Heading level={3}>予定と、できたことを見比べる</Heading>
