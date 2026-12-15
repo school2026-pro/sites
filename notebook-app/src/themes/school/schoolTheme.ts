@@ -10,8 +10,8 @@ export const schoolTheme = defineTheme({
   extends: neutralTheme,
   color: {accent: ['#1a62d6', '#6aa5ff'], neutralStyle: 'cool'},
   typography: {
-    // 日本語は小さいと読みにくいので、本文の基準を 14px → 16px に上げる
-    scale: {base: 16, ratio: 1.2},
+    // 日本語は小さいと読みにくいので、本文を 18px にし、見出しとの差を保つ
+    scale: {base: 18, ratio: 1.18},
     body: {
       family: 'Figtree',
       fallbacks: '"Noto Sans JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", Meiryo, sans-serif',
@@ -21,8 +21,13 @@ export const schoolTheme = defineTheme({
       fallbacks: '"Noto Sans JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", Meiryo, sans-serif',
     },
   },
-  // 補足の文字（カードの説明・日付など）も 14px 以上にする
-  tokens: {'--text-supporting-size': 'max(var(--font-size-sm), 0.875rem)'},
+  // 補足の文字（カードの説明・日付など）も 16px 以上にする
+  tokens: {
+    '--text-supporting-size': 'max(var(--font-size-sm), 1rem)',
+    '--text-body-leading': '1.65',
+    '--text-large-leading': '1.55',
+    '--text-supporting-leading': '1.55',
+  },
   radius: {base: 8, multiplier: 1.3},
   motion: {character: 'expressive'},
 });
