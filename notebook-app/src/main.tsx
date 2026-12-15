@@ -1,3 +1,5 @@
+import {PublicTimetablePage} from './PublicTimetable';
+import {readPublicToken} from './public-timetable';
 import '@astryxdesign/core/reset.css';
 import '@astryxdesign/core/astryx.css';
 import '@astryxdesign/theme-neutral/fonts.css';
@@ -213,10 +215,11 @@ function App() {
   );
 }
 
+const publicToken = readPublicToken(window.location.hash);
 createRoot(document.getElementById('root')!).render(
   <InternationalizationProvider locale="ja-JP" messages={{'ja-JP': jaJP}}>
     <Theme theme={themes[defaultThemeSlug]} mode={themeModes[defaultThemeSlug] ?? 'system'}>
-      <App />
+      {publicToken ? <PublicTimetablePage token={publicToken} /> : <App />}
     </Theme>
   </InternationalizationProvider>,
 );
