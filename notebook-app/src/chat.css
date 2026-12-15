@@ -1,0 +1,27 @@
+/* チャット：会話の吹き出しと、スマホで一覧/会話を切り替えるための最小限のスタイル（色はトークン） */
+@layer app {
+  .chat-shell { align-items: stretch; }
+  .chat-conversation { min-height: 560px; overflow: hidden; }
+  .chat-message-feed {
+    flex: 1; min-height: 320px; max-height: 60dvh; overflow-y: auto; overscroll-behavior: contain;
+    display: flex; flex-direction: column; gap: var(--spacing-3); padding: var(--spacing-4);
+  }
+  .chat-message {
+    align-self: flex-start; max-width: 85%; display: flex; flex-direction: column; gap: var(--spacing-1);
+    padding: var(--spacing-2) var(--spacing-3); border-radius: var(--radius-container) var(--radius-container) var(--radius-container) var(--radius-inner);
+    background: var(--color-background-muted); color: var(--color-text-primary); overflow-wrap: anywhere; white-space: pre-wrap;
+  }
+  .chat-message > :last-child { opacity: .75; }
+  .chat-message.is-own {
+    align-self: flex-end; background: var(--color-accent); color: var(--color-on-accent, #fff);
+    border-radius: var(--radius-container) var(--radius-container) var(--radius-inner) var(--radius-container);
+  }
+  .chat-conversation-header button[aria-label="会話一覧へ戻る"] { display: none; }
+  @media (max-width: 700px) {
+    .chat-conversation { display: none; }
+    .chat-has-selection .chat-directory { display: none; }
+    .chat-has-selection .chat-conversation { display: flex; }
+    .chat-conversation-header button[aria-label="会話一覧へ戻る"] { display: inline-flex; }
+    .chat-message-feed { max-height: calc(100dvh - 360px); }
+  }
+}

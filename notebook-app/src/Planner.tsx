@@ -1,5 +1,3 @@
-import {timetableRoute} from './timetable-share';
-import {readClassNotice, type ClassNotice} from './class-notice';
 import SchoolDay from "./SchoolDay";
 import Chat from "./Chat";
 import { createTapCounter, forgetOldUnlock } from "./secret";
@@ -172,10 +170,10 @@ export default function Planner({
 }: Props) {
   const [demo, setDemo] = useState(false),
     [view, setView] = useState(() =>
-      window.location.hash === "#school" || (window.location.hash.startsWith("#notice=") || timetableRoute(window.location.hash)) ? "school" : "today",
+      window.location.hash === "#school" ? "school" : "today",
     ),
     [calendar, setCalendar] = useState("month"),
-    [date, setDate] = useState(() => readClassNotice(window.location.hash).notice?.date ?? (timetableRoute(window.location.hash) ? addDays(todayJST(), 1) : todayJST())),
+    [date, setDate] = useState(todayJST),
     [entries, setEntries] = useState<Entry[]>([]),
     [reflections, setReflections] = useState<Reflection[]>([]),
     [loading, setLoading] = useState(false),
@@ -378,15 +376,6 @@ export default function Planner({
     editorOrigin.current = document.activeElement as HTMLElement;
     setEditor(e ? { ...e } : { ...freshEntry(day), title, notes });
     setEditorError("");
-  }
-  function openNoticeTask(item: ClassNotice) {
-    const line = item.message.split('\n')[0];
-    const title = line.length > 60 ? line.slice(0, 59) + '…' : line;
-    const notes = [item.message, item.materials && '持ち物：' + item.materials].filter(Boolean).join('\n');
-    if (entries.some(e => e.date === item.date && e.title === title && e.notes === notes)) return 'この予定はすでに手帳に入っています。';
-    openEditor(undefined, item.date, title, notes);
-    setEditor(current => current ? {...current, category: '学校'} : current);
-    return '予定の編集画面で内容を確認してください。';
   }
   function closeEditor() {
     if (busy) return;
@@ -818,7 +807,6 @@ export default function Planner({
                 </HStack>
                 <Heading level={1} type="display-1" textWrap="balance">今日を整える。<br /><Marker>明日につなげる。</Marker></Heading>
                 <Text type="large" color="secondary">時間割も、持ち物も、予定も。ひとつの手帳に。できたことを見つけて、次の一歩を決めよう。</Text>
-                {timetableRoute(window.location.hash) && <Text type="body">共有時間割を見るには、このリンクを受け取ったアカウントでログインしてください。</Text>}
                 <HStack gap={2} wrap="wrap">
                   <Button label="メールでログイン・新規登録" variant="primary" size="lg" onClick={requestLogin} endContent={<ArrowRightIcon width={16} height={16} />} />
                   <Button label="保存せずに操作を試す" size="lg" onClick={startDemo} />
@@ -1259,6 +1247,7 @@ export default function Planner({
 
             {view === 'school' && (
               <SchoolDay
+                key={date}
                 date={date}
                 days={schooldays}
                 demo={demo}
@@ -1268,8 +1257,6 @@ export default function Planner({
                 onDirty={setSchoolDirty}
                 onBusy={setBusy}
                 onNavigate={(d) => navigate('school', d)}
-                onNoticeTask={openNoticeTask}
-                shareUid={!demo ? uid : undefined}
               />
             )}
 

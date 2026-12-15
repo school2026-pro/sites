@@ -1,4 +1,3 @@
-import {decodeTimetable, timetableLink, timetableSummary} from './timetable-share';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   createChatClient,
@@ -760,7 +759,7 @@ export default function Chat({
                         blockedPeer ? 'ブロック中'
                           : r.status === 'pending' ? (r.recipient === uid ? 'チャットのリクエストが届いています' : '承認を待っています')
                           : r.status === 'declined' ? 'リクエストは終了しました'
-                          : timetableSummary(r.lastText) || 'メッセージを送ってみよう'
+                          : r.lastText || 'メッセージを送ってみよう'
                       }
                       endContent={
                         <VStack gap={1} hAlign="end">
@@ -876,12 +875,7 @@ export default function Chat({
                             <Divider label={dateLabel(m.createdAt)} />
                           )}
                           <article className={'chat-message ' + (m.senderId === uid ? 'is-own' : '')}>
-                            <Text type="body" as="p" display="block">{timetableSummary(m.text)}</Text>
-                            {decodeTimetable(m.text) && room && (
-                              <a href={timetableLink(window.location.href, {room: room.id, sender: m.senderId})} target="_blank" rel="noopener noreferrer">
-                                共有時間割を開く
-                              </a>
-                            )}
+                            <Text type="body" as="p" display="block">{m.text}</Text>
                             <Text type="supporting" color="inherit" hasTabularNumbers>
                               {time(m.createdAt)}
                               {m.senderId === uid ? ' ・送信済み' : ''}
