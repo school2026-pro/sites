@@ -8,7 +8,7 @@
   body { background: var(--color-background-body); }
 
   /* ページの横幅と余白 */
-  .frame { width: 100%; max-width: 1120px; margin-inline: auto; padding-inline: var(--spacing-4); }
+  .frame { width: 100%; max-width: 1200px; margin-inline: auto; padding-inline: var(--spacing-4); }
   .frame-top { padding-block: var(--spacing-8) var(--spacing-10); }
   .frame-narrow { max-width: 760px; }
   .page { min-height: 70vh; overflow-x: clip; }
@@ -22,7 +22,7 @@
     border-radius: var(--radius-element); box-shadow: var(--shadow-low, none);
     transition: border-color var(--duration-fast, .15s);
   }
-  .hero-search > :nth-child(2) { flex: 1; }
+  .hero-search > :nth-child(2) { flex: 1; min-width: 0; text-wrap: pretty; }
   .hero-search:hover { border-color: var(--color-accent); }
   .hero-search:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 
@@ -32,6 +32,7 @@
   .tabbar { display: none; }
   @media (max-width: 767px) {
     .hide-narrow { display: none; }
+    .home-hero .n-search { display: none; }
     .frame-top { padding-block: var(--spacing-6) var(--spacing-8); }
     .about-toc { position: static; width: 100% !important; }
     body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
@@ -43,7 +44,7 @@
     }
     .tabbar-link {
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-      min-height: 60px; font-size: 12.5px; font-weight: 600; color: var(--color-text-secondary); text-decoration: none;
+      min-height: 64px; text-align: center; font-size: 0.875rem; font-weight: 600; color: var(--color-text-secondary); text-decoration: none;
     }
     .tabbar-link[aria-current="page"] { color: var(--color-text-accent); }
     .tabbar-link:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -4px; }
@@ -237,4 +238,14 @@
   .sw-zone{background:repeating-linear-gradient(45deg,#a9a596 0 2px,#e6e3d8 2px 5px)}
   @media(prefers-reduced-motion:reduce){.campus-svg .badge,.campus-svg .floor-chip,.cmap button{transition:none}}
   .campus-svg { font-family: var(--font-family-body); }
+}
+
+@layer app {
+  .home-hero::before {
+    background-image:
+      repeating-linear-gradient(0deg, transparent 0 calc(var(--spacing-6) - 1px), color-mix(in srgb, var(--color-accent) 13%, transparent) calc(var(--spacing-6) - 1px) var(--spacing-6)),
+      linear-gradient(112deg, color-mix(in srgb, var(--color-icon-yellow) 9%, var(--color-background-body)), color-mix(in srgb, var(--color-icon-blue) 12%, var(--color-background-body)));
+    background-size: auto;
+    mask-image: linear-gradient(#000 68%, transparent);
+  }
 }
