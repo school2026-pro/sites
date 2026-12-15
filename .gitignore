@@ -1,7 +1,0 @@
-.DS_Store
-.env
-.env.*
-node_modules/
-raw-responses/
-*.csv
-*.xlsx

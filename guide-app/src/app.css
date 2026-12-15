@@ -238,3 +238,13 @@
   @media(prefers-reduced-motion:reduce){.campus-svg .badge,.campus-svg .floor-chip,.cmap button{transition:none}}
   .campus-svg { font-family: var(--font-family-body); }
 }
+
+@layer app {
+  .home-hero::before {
+    background-image:
+      repeating-linear-gradient(0deg, transparent 0 calc(var(--spacing-6) - 1px), color-mix(in srgb, var(--color-accent) 13%, transparent) calc(var(--spacing-6) - 1px) var(--spacing-6)),
+      linear-gradient(112deg, color-mix(in srgb, var(--color-icon-yellow) 9%, var(--color-background-body)), color-mix(in srgb, var(--color-icon-blue) 12%, var(--color-background-body)));
+    background-size: auto;
+    mask-image: linear-gradient(#000 68%, transparent);
+  }
+}

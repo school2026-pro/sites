@@ -1,3 +1,5 @@
+import ClassNoticePanel from './ClassNotice';
+import {mergeNotice, type ClassNotice} from './class-notice';
 import { useEffect, useRef, useState } from "react";
 import {VStack, HStack, StackItem} from '@astryxdesign/core/Stack';
 import {Grid, GridSpan} from '@astryxdesign/core/Grid';
@@ -73,6 +75,7 @@ type Props = {
   onBusy: (v: boolean) => void;
   onNavigate: (date: string) => void;
   compact?: boolean;
+  onNoticeTask?: (notice: ClassNotice) => string;
 };
 export default function SchoolDay({
   date,
@@ -85,6 +88,7 @@ export default function SchoolDay({
   onBusy,
   onNavigate,
   compact = false,
+  onNoticeTask,
 }: Props) {
   const saved = days.find((d) => d.date === date),
     [draft, setDraft] = useState<Day>(() => saved || blankSchoolDay(date)),
@@ -121,6 +125,18 @@ export default function SchoolDay({
     onDirty(true);
     setStatus("未保存");
     setError("");
+  }
+  function importNotice(notice: ClassNotice) {
+    try {
+      const {next, changed} = mergeNotice(draft, notice);
+      if (!changed) return 'この連絡はすでに手帳に入っています。';
+      previous.current = draft;
+      edit(next);
+      setMode('day');
+      return '入力欄に追加しました。内容を確認して保存してください。';
+    } catch (error) {
+      return (error as Error).message;
+    }
   }
   function changeLesson(index: number, patch: Partial<Lesson>) {
     edit(
@@ -274,6 +290,8 @@ export default function SchoolDay({
           </Popover>
         </HStack>
       </HStack>
+
+      <ClassNoticePanel date={date} disabled={busy || loading || conflict} onImport={importNotice} onTask={onNoticeTask} />
 
       {mode === 'week' ? (
         <Card padding={0}>
@@ -499,14 +517,14 @@ export default function SchoolDay({
           <HStack gap={2} vAlign="center" wrap="wrap">
             {previous.current && (
               <Button
-                label="コピーを元に戻す"
+                label="取り込み・コピーを取り消す"
                 variant="ghost"
                 isDisabled={busy}
                 onClick={() => {
                   const old = previous.current!;
                   previous.current = null;
                   edit(old);
-                  setStatus('コピーする前の入力に戻しました。');
+                  setStatus('追加する前の入力に戻しました。');
                 }}
               />
             )}

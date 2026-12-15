@@ -212,3 +212,9 @@
     .taped .d-pencil { display: none; }
   }
 }
+
+.class-notice {
+  border-inline-start: var(--spacing-1) solid var(--color-icon-blue);
+  border-radius: var(--radius-element);
+}
+.class-notice-text { white-space: pre-wrap; overflow-wrap: anywhere; }
