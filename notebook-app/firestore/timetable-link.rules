@@ -1,0 +1,63 @@
+// Add this block inside match /databases/{database}/documents.
+// timetableLinkOwners/{uid}: {token}, immutable owner-only link index.
+// timetableLinkAccess/{token}: {owner, enabled}, private control of link access.
+// timetableLinkAccess/{token}/days/{date}: {payload}, explicitly published timetable snapshot.
+function timetableToken(token) {
+  return token is string && token.matches('[a-f0-9]{32}');
+}
+
+function timetableOwner(uid) {
+  return request.auth != null && request.auth.uid == uid;
+}
+
+function timetableAccessPath(token) {
+  return /databases/$(database)/documents/timetableLinkAccess/$(token);
+}
+
+function timetableIndexPath(uid) {
+  return /databases/$(database)/documents/timetableLinkOwners/$(uid);
+}
+
+function validTimetableIndex(data) {
+  return data.keys().hasOnly(['token']) && timetableToken(data.token);
+}
+
+function validTimetableAccess(data) {
+  return data.keys().hasOnly(['owner', 'enabled'])
+    && data.owner is string && data.owner.size() > 0 && data.owner.size() <= 128
+    && data.enabled is bool;
+}
+
+function validTimetableDay(data, date) {
+  return date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+    && data.keys().hasOnly(['payload'])
+    && data.payload is string && data.payload.size() > 0 && data.payload.size() <= 2000;
+}
+
+match /timetableLinkOwners/{uid} {
+  allow get: if timetableOwner(uid);
+  allow create: if timetableOwner(uid)
+    && validTimetableIndex(request.resource.data)
+    && getAfter(timetableAccessPath(request.resource.data.token)).data.owner == uid;
+}
+
+match /timetableLinkAccess/{token} {
+  allow get: if timetableOwner(resource.data.owner);
+  allow create: if timetableToken(token)
+    && validTimetableAccess(request.resource.data)
+    && timetableOwner(request.resource.data.owner)
+    && getAfter(timetableIndexPath(request.auth.uid)).data.token == token;
+  allow update: if timetableOwner(resource.data.owner)
+    && validTimetableAccess(request.resource.data)
+    && request.resource.data.owner == resource.data.owner;
+
+  match /days/{date} {
+    // Public reads require the unguessable link and an enabled board. Listing is disabled.
+    allow get: if timetableToken(token) && get(timetableAccessPath(token)).data.enabled == true;
+    allow create, update: if timetableToken(token)
+      && request.auth != null
+      && get(timetableAccessPath(token)).data.owner == request.auth.uid
+      && get(timetableAccessPath(token)).data.enabled == true
+      && validTimetableDay(request.resource.data, date);
+  }
+}

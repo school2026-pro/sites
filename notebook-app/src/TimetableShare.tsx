@@ -1,3 +1,4 @@
+import {PublicTimetableSettings} from './PublicTimetable';
 import {useEffect, useRef, useState} from 'react';
 import {VStack, HStack} from '@astryxdesign/core/Stack';
 import {Heading} from '@astryxdesign/core/Heading';
@@ -20,6 +21,7 @@ type Props = {
 export default function TimetableShare({uid, draft, disabled, onDate, onImport}: Props) {
   const route = timetableRoute(window.location.hash);
   const [open, setOpen] = useState(Boolean(route));
+  const [mode, setMode] = useState<'friends' | 'link'>('friends');
   const [rooms, setRooms] = useState<Room[] | null>(null);
   const [chosen, setChosen] = useState(route?.room ?? '');
   const [names, setNames] = useState<Record<string, string>>({});
@@ -120,7 +122,12 @@ export default function TimetableShare({uid, draft, disabled, onDate, onImport}:
           {!route && <Button label={open ? '閉じる' : '共有を開く'} isDisabled={busy} onClick={() => setOpen(!open)} />}
         </HStack>
         {open && !uid && <Text type="body">共有するにはマイ手帳にログインしてください。</Text>}
-        {open && uid && (
+        {open && uid && !viewing && <HStack gap={2} wrap="wrap">
+          <Button label="承認済みの相手に共有" variant={mode === 'friends' ? 'primary' : 'secondary'} isDisabled={busy} onClick={() => setMode('friends')} />
+          <Button label="リンクで公開" variant={mode === 'link' ? 'primary' : 'secondary'} isDisabled={busy} onClick={() => setMode('link')} />
+        </HStack>}
+        {open && uid && mode === 'link' && <PublicTimetableSettings uid={uid} draft={draft} disabled={disabled} />}
+        {open && uid && mode === 'friends' && (
           <VStack gap={2}>
             <Text type="body">1〜6時間目、持ち物、連絡メモを日付ごとに共有します。リンクは相手ごとに一度渡せば使い続けられます。</Text>
             {rooms === null && !status && <Text type="supporting">共有相手を読み込み中…</Text>}
