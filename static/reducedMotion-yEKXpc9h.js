@@ -1,1 +1,0 @@
-import{Mi as e,Pi as t,Ui as n,Va as r,Wi as i}from"./index-CCXcCa3e.js";function a(a,o={}){if(!r(a))return null;if(!(o.touchRelease===!0||e()))return{duration:0,easing:`linear`};a!=null&&i();let s=a==null?n.curve:t(a,n.curve);return{duration:n.durationMs,easing:`cubic-bezier(${s.join(`, `)})`}}export{a as t};
