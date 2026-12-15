@@ -1,0 +1,4 @@
+exclude:
+  - planner
+  - notebook-app
+  - guide-app
