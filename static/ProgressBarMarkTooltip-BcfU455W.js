@@ -1,1 +1,0 @@
-import{Ba as e,rn as t}from"./index--72h6gR8.js";var n=e();function r({content:e,children:r}){return(0,n.jsx)(t,{content:e,placement:`above`,focusTrigger:`always`,children:r})}export{r as default};
